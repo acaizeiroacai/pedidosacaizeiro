@@ -167,7 +167,7 @@
 
   <!-- ANOTAR COMPRA -->
   <section id="t-nova" class="tela">
-    <div class="cab"><button class="voltar" type="button" onclick="history.back()" aria-label="Voltar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><h2>Anotar compra</h2></div>
+    <div class="cab"><button class="voltar" type="button" onclick="history.back()" aria-label="Voltar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><h2 id="n-titulo">Anotar compra</h2></div>
     <form class="form" id="f-compra" onsubmit="salvarCompra(event)" autocomplete="off">
       <div>
         <label for="n-item">O que você comprou</label>
@@ -231,7 +231,7 @@ var UNIDADES = ['un', 'kg', 'g', 'L', 'ml', 'pacote', 'caixa'];
 var CATEGORIAS = ['Insumos', 'Embalagens', 'Gás', 'Limpeza', 'Manutenção', 'Outras despesas'];
 var CORES = { 'Insumos': '#111317', 'Embalagens': '#C5A059', 'Gás': '#8d9098', 'Limpeza': '#6b8f9c', 'Manutenção': '#9c7b6b', 'Outras despesas': '#d9d5cc' };
 var PAGAMENTOS = ['Pix', 'Dinheiro', 'Cartão', 'Fiado'];
-var E = { aba: 'inicio', mes: null, compras: [], historico: [], insumos: [], resumo: null, item: null, nova: null, foto: null, salvando: false };
+var E = { editando: null, aba: 'inicio', mes: null, compras: [], historico: [], insumos: [], resumo: null, item: null, nova: null, foto: null, salvando: false };
 
 function $(id) { return document.getElementById(id); }
 function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -298,7 +298,9 @@ function aposEntrar() {
   var a = (location.hash || '').slice(1);
   E.aba = ['inicio', 'compras', 'itens'].indexOf(a) !== -1 ? a : 'inicio';
   history.replaceState({ t: E.aba }, '', '#' + E.aba);
-  mostrar(E.aba); carregarTudo(); enviarFila();
+  mostrar(E.aba); enviarFila();
+  var ed = new URLSearchParams(location.search).get('editar');
+  carregarTudo().then(function () { if (ed) { history.replaceState({ t: E.aba }, '', location.pathname + '#' + E.aba); abrirEditar(Number(ed)); } });
 }
 async function sair() { await sb.auth.signOut(); location.reload(); }
 
@@ -444,6 +446,7 @@ function verCompra(id) {
     (c.forma_pagamento ? '<div><span>Pagamento</span><b>' + esc(c.forma_pagamento) + '</b></div>' : '') +
     (c.observacao ? '<div><span>Obs.</span><b>' + esc(c.observacao) + '</b></div>' : '') + '</div>' +
     (c.foto_url ? '<a href="' + esc(c.foto_url) + '" target="_blank" rel="noopener" class="nota" style="text-decoration:none;margin-bottom:10px">Ver foto da nota</a>' : '') +
+    '<button type="button" class="btn" style="margin-bottom:10px" onclick="abrirEditar(' + Number(c.id) + ')">Editar compra</button>' +
     '<button type="button" class="btn escuro" style="margin-bottom:10px" onclick="fecharFolha();verItem(\'' + esc(c.item_nome).replace(/'/g, '&#39;') + '\')">Ver histórico de preço</button>' +
     '<button type="button" onclick="apagarCompra(' + Number(c.id) + ')" style="width:100%;min-height:48px;border:0;background:none;color:var(--r);font-weight:800">Apagar esta compra</button>';
   f.classList.add('aberta'); $('folha-fundo').classList.add('aberta');
@@ -461,7 +464,8 @@ async function apagarCompra(id) {
 /* ---------------- anotar compra */
 function abrirNova() {
   E.nova = { un: 'un', cat: 'Insumos', pag: 'Pix', insumo: null };
-  E.foto = null;
+  E.foto = null; E.editando = null;
+  $('n-titulo').textContent = 'Anotar compra'; $('n-salvar').textContent = 'Salvar compra';
   $('f-compra').reset(); $('n-data').value = dataLocal(new Date()); $('n-estoque').checked = true;
   $('n-foto-txt').textContent = 'Foto da nota (opcional)'; $('n-sug').innerHTML = '';
   desenharChips(); calcularSai();
@@ -482,6 +486,25 @@ function desenharChips() {
   $('n-fiado').hidden = n.pag !== 'Fiado';
   var av = $('n-aviso-un');
   av.hidden = !ins; if (ins) av.textContent = 'No estoque, "' + ins.nome + '" é contado em ' + ins.unidade + '.';
+}
+// editar: abre o mesmo formulário já preenchido
+async function abrirEditar(id) {
+  fecharFolha();
+  var c = E.compras.find(function (x) { return Number(x.id) === Number(id); });
+  if (!c) { var r = await sb.from('compras').select('*').eq('id', id).maybeSingle(); c = r.data; }
+  if (!c) { toast('Compra não encontrada (pode já ter sido apagada).'); return; }
+  if (document.querySelector('.tela.ativa') && document.querySelector('.tela.ativa').id === 't-nova') history.back();
+  abrirNova();
+  E.editando = c;
+  $('n-titulo').textContent = 'Editar compra'; $('n-salvar').textContent = 'Salvar alterações';
+  $('n-item').value = c.item_nome; $('n-qtd').value = num(c.quantidade); $('n-valor').value = (Number(c.valor) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  $('n-data').value = c.data; $('n-forn').value = c.fornecedor || ''; $('n-obs').value = c.observacao || '';
+  $('n-estoque').checked = Number(c.estoque_qtd) > 0 || !(c.categoria === 'Insumos' || c.categoria === 'Embalagens');
+  E.nova.cat = c.categoria; E.nova.pag = c.forma_pagamento || 'Pix';
+  E.nova.insumo = E.insumos.find(function (i) { return chave(i.nome) === chave(c.item_nome); }) || null;
+  E.nova.un = c.unidade;
+  if (c.foto_url) $('n-foto-txt').textContent = '✓ Tem foto da nota (toque para trocar)';
+  $('n-sug').innerHTML = ''; desenharChips(); calcularSai();
 }
 function escolher(campo, v) { E.nova[campo] = v; desenharChips(); calcularSai(); }
 function sugerirItens() {
@@ -546,7 +569,7 @@ async function salvarCompra(e) {
     fornecedor: $('n-forn').value.trim(), forma_pagamento: E.nova.pag, observacao: obs, somar_estoque: $('n-estoque').checked };
   var btn = $('n-salvar'); E.salvando = true; btn.disabled = true; btn.textContent = 'Salvando...';
   try {
-    if (!navigator.onLine) { guardarNaFila(dados); return; }
+    if (!navigator.onLine) { if (E.editando) { toast('Para editar uma compra é preciso estar com internet.'); return; } guardarNaFila(dados); return; }
     if (E.foto) {
       try {
         var blob = await comprimir(E.foto), nomeArq = 'nota_' + Date.now() + '.jpg';
@@ -554,17 +577,23 @@ async function salvarCompra(e) {
         if (!up.error) dados.foto_url = sb.storage.from('fotos-produtos').getPublicUrl(nomeArq).data.publicUrl;
       } catch (er) { /* sem foto, a compra vai assim mesmo */ }
     }
-    var r = await sb.rpc('bolso_registrar_compra', { p: dados });
+    var ed = E.editando;
+    var r = ed ? await sb.rpc('bolso_editar_compra', { p_id: Number(ed.id), p: dados }) : await sb.rpc('bolso_registrar_compra', { p: dados });
     if (r.error) {
+      if (ed) { toast(/fetch|network|Failed/i.test(r.error.message || '') ? 'Sem conexão. Tente de novo.' : 'Não foi possível salvar: ' + r.error.message, 5000); return; }
       if (/fetch|network|Failed/i.test(r.error.message || '')) { guardarNaFila(dados); return; }
       toast(/Unidade|Quantidade|Valor|Informe|Data/.test(r.error.message) ? r.error.message : 'Não foi possível salvar: ' + r.error.message, 5000); return;
+    }
+    if (ed) {
+      if (dados.foto_url && ed.foto_url && ed.foto_url !== dados.foto_url) { var mf = ed.foto_url.match(/\/fotos-produtos\/([^?#]+)/); if (mf) sb.storage.from('fotos-produtos').remove([decodeURIComponent(mf[1])]); }
+      E.editando = null; toast('✓ Compra alterada'); history.back(); carregarTudo(); return;
     }
     var ant = comprasDoItem(nome).find(function (c) { return grupo(c.unidade) === grupo(f.u); });
     var msg = '✓ Compra salva';
     if (ant) { var a = base(ant), b = base({ quantidade: f.q, unidade: f.u, valor: valor }); if (a > 0 && Math.abs(b / a - 1) >= 0.03) msg += ' · ' + (b > a ? 'subiu ' : 'baixou ') + num(Math.abs(b / a - 1) * 100, 0) + '% desde a última'; }
     toast(msg, 3500);
     history.back(); carregarTudo();
-  } finally { E.salvando = false; btn.disabled = false; btn.textContent = 'Salvar compra'; }
+  } finally { E.salvando = false; btn.disabled = false; btn.textContent = E.editando ? 'Salvar alterações' : 'Salvar compra'; }
 }
 
 /* ---------------- sem internet: guarda e envia depois */

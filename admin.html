@@ -5310,7 +5310,7 @@ function renderizarTabelaCompras() {
       '<td class="p-2.5">' + esc(c.fornecedor || '-') + '</td>' +
       '<td class="p-2.5 whitespace-nowrap">' + textoPrecoUnitario(c) + '</td>' +
       '<td class="p-2.5 text-right font-extrabold whitespace-nowrap">' + brl(c.valor) + '</td>' +
-      '<td class="p-2.5 text-right"><button type="button" onclick="apagarCompra(' + Number(c.id) + ')" aria-label="Apagar compra" class="w-9 h-9 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"><i class="fa-solid fa-trash-can"></i></button></td></tr>';
+      '<td class="p-2.5 text-right whitespace-nowrap"><a href="bolso.html?editar=' + Number(c.id) + '" target="_blank" aria-label="Editar compra" title="Editar no Guia de Bolso" class="inline-flex w-9 h-9 items-center justify-center rounded-lg text-gray-400 hover:text-gray-900 hover:bg-gray-100"><i class="fa-solid fa-pen"></i></a><button type="button" onclick="apagarCompra(' + Number(c.id) + ')" aria-label="Apagar compra" class="w-9 h-9 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"><i class="fa-solid fa-trash-can"></i></button></td></tr>';
   }).join('') : '<tr><td colspan="7" class="p-8 text-center text-sm text-gray-400">Nenhuma compra anotada' + (_compras.cat !== 'Todas' ? ' nesta categoria' : ' neste mês') + '. Anote pelo Guia de Bolso no celular.</td></tr>';
 }
 
