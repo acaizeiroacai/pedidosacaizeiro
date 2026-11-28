@@ -112,8 +112,8 @@
     <form class="login" onsubmit="entrar(event)">
       <div class="logo"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></div>
       <div style="text-align:center"><div class="rotulo">Guia de Bolso</div><h1 id="login-loja" style="margin:4px 0 0;font-size:22px;font-weight:800">Suas compras na mão</h1></div>
-      <p style="text-align:center;color:var(--c);font-size:13px;margin:0">Entre com o mesmo e-mail e senha do painel da loja.</p>
-      <div><label for="l-email">E-mail</label><input id="l-email" class="campo" type="email" autocomplete="username" required></div>
+      <p style="text-align:center;color:var(--c);font-size:13px;margin:0">Entre com o mesmo e-mail (ou usuário) e senha do painel da loja.</p>
+      <div><label for="l-email">E-mail ou usuário</label><input id="l-email" class="campo" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></div>
       <div><label for="l-senha">Senha</label><input id="l-senha" class="campo" type="password" autocomplete="current-password" required></div>
       <p id="l-erro" class="erro" hidden></p>
       <button class="btn escuro" id="l-btn" type="submit">Entrar</button>
@@ -288,8 +288,15 @@ async function entrar(e) {
   e.preventDefault();
   var btn = $('l-btn'), erro = $('l-erro'); erro.hidden = true; btn.disabled = true; btn.textContent = 'Entrando...';
   try {
-    var r = await sb.auth.signInWithPassword({ email: $('l-email').value.trim(), password: $('l-senha').value });
-    if (r.error) { erro.textContent = 'E-mail ou senha incorretos.'; erro.hidden = false; return; }
+    var login = $('l-email').value.trim();
+    if (login.indexOf('@') === -1) { // nome de usuário: o servidor diz qual é o e-mail
+      var rl = await sb.rpc('email_do_login', { p_login: login });
+      if (rl.error) { erro.textContent = /MUITAS/.test(rl.error.message || '') ? 'Muitas tentativas. Espere 1 minuto.' : /email_do_login|function/.test(rl.error.message || '') ? 'Entrar com usuário ainda não está instalado. Use o e-mail.' : 'Sem conexão. Tente de novo.'; erro.hidden = false; return; }
+      if (!rl.data) { erro.textContent = 'Usuário ou senha incorretos.'; erro.hidden = false; return; }
+      login = rl.data;
+    }
+    var r = await sb.auth.signInWithPassword({ email: login, password: $('l-senha').value });
+    if (r.error) { erro.textContent = 'E-mail/usuário ou senha incorretos.'; erro.hidden = false; return; }
     if (!(await souDono())) { await sb.auth.signOut(); erro.textContent = 'Este login não é o do dono do painel.'; erro.hidden = false; return; }
     aposEntrar();
   } finally { btn.disabled = false; btn.textContent = 'Entrar'; }
