@@ -175,6 +175,9 @@
               <button onclick="mudarAba('financeiro')" id="nav-btn-financeiro" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-semibold text-purple-100 hover:bg-purple-800/60 transition cursor-pointer">
                 <i class="fa-solid fa-wallet w-4 text-center"></i> Financeiro
               </button>
+              <button onclick="mudarAba('compras')" id="nav-btn-compras" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-semibold text-purple-100 hover:bg-purple-800/60 transition cursor-pointer">
+                <i class="fa-solid fa-basket-shopping w-4 text-center"></i> Compras
+              </button>
               <button onclick="mudarAba('caixa')" id="nav-btn-caixa" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-semibold text-purple-100 hover:bg-purple-800/60 transition cursor-pointer">
                 <i class="fa-solid fa-cash-register w-4 text-center"></i> Fechamento de caixa
               </button>
@@ -750,7 +753,7 @@
                 <div>
                   <label class="block text-[11px] font-bold text-gray-700 mb-1">Categoria *</label>
                   <select id="fin-categoria" class="w-full border border-gray-300 rounded-xl p-2 text-xs outline-purple-600 bg-white">
-                    <option value="Aluguel">Aluguel</option><option value="Energia">Energia</option><option value="Água">Água</option><option value="Internet">Internet</option><option value="Funcionários">Funcionários</option><option value="Embalagens">Embalagens</option><option value="Marketing">Marketing</option><option value="Manutenção">Manutenção</option><option value="Compras diversas">Compras diversas</option><option value="Outras despesas">Outras despesas</option>
+                    <option value="Aluguel">Aluguel</option><option value="Energia">Energia</option><option value="Água">Água</option><option value="Internet">Internet</option><option value="Funcionários">Funcionários</option><option value="Insumos">Insumos</option><option value="Embalagens">Embalagens</option><option value="Gás">Gás</option><option value="Limpeza">Limpeza</option><option value="Marketing">Marketing</option><option value="Manutenção">Manutenção</option><option value="Compras diversas">Compras diversas</option><option value="Outras despesas">Outras despesas</option>
                   </select>
                 </div>
                 <div>
@@ -827,6 +830,52 @@
       <!-- ========================================================= -->
       <!-- ABA 6: FECHAMENTO DE CAIXA    -->
       <!-- ========================================================= -->
+      <section id="aba-compras" class="max-w-6xl w-full mx-auto p-4 sm:p-6 hidden space-y-5">
+        <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="mudarMesCompras(-1)" aria-label="Mês anterior" class="w-10 h-10 rounded-xl bg-gray-100 hover:bg-gray-200 cursor-pointer"><i class="fa-solid fa-chevron-left"></i></button>
+            <span id="compras-mes" class="min-w-[150px] text-center text-sm font-extrabold"></span>
+            <button type="button" onclick="mudarMesCompras(1)" aria-label="Próximo mês" class="w-10 h-10 rounded-xl bg-gray-100 hover:bg-gray-200 cursor-pointer"><i class="fa-solid fa-chevron-right"></i></button>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="exportarCompras()" class="min-h-[40px] px-4 rounded-xl border border-gray-300 bg-white text-xs font-bold cursor-pointer"><i class="fa-solid fa-file-excel mr-1"></i> Exportar Excel</button>
+            <a href="bolso.html" target="_blank" class="min-h-[40px] px-4 rounded-xl bg-[#411564] text-white text-xs font-bold flex items-center"><i class="fa-solid fa-plus mr-1.5"></i> Anotar compra</a>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="bg-white rounded-2xl border border-gray-200 p-4 space-y-1"><p class="text-xs text-gray-500 font-semibold">Vendas do mês</p><p id="compras-kpi-vendas" class="text-xl sm:text-2xl font-extrabold">-</p><p id="compras-kpi-vendas-sub" class="text-[11px] text-gray-500"></p></div>
+          <div class="bg-white rounded-2xl border border-gray-200 p-4 space-y-1"><p class="text-xs text-gray-500 font-semibold">Compras anotadas</p><p id="compras-kpi-compras" class="text-xl sm:text-2xl font-extrabold">-</p><p id="compras-kpi-compras-sub" class="text-[11px] text-gray-500"></p></div>
+          <div class="bg-white rounded-2xl border border-gray-200 p-4 space-y-1"><p class="text-xs text-gray-500 font-semibold">Todas as despesas</p><p id="compras-kpi-despesas" class="text-xl sm:text-2xl font-extrabold">-</p><p id="compras-kpi-despesas-sub" class="text-[11px] text-gray-500"></p></div>
+          <div class="bg-[#411564] rounded-2xl p-4 space-y-1"><p class="text-xs text-[#C5A059] font-bold">Sobra do mês</p><p id="compras-kpi-sobra" class="text-xl sm:text-2xl font-extrabold text-[#E2C68A]">-</p><p id="compras-kpi-sobra-sub" class="text-[11px] text-[#b9bcc3]"></p></div>
+        </div>
+        <p class="text-[11px] text-gray-500 -mt-2">Sobra = vendas concluídas − todas as despesas do mês (compras do Guia de Bolso + contas lançadas no Financeiro). O resultado completo, com custo dos produtos e taxas, fica em Financeiro → DRE.</p>
+
+        <div class="flex flex-wrap gap-4 items-start">
+          <div class="flex-[3_1_520px] min-w-0 bg-white rounded-2xl border border-gray-200 p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-base font-extrabold">Compras do mês</h2>
+              <div id="compras-filtros" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full min-w-[620px] text-[13px]">
+                <thead><tr class="text-left text-[11px] uppercase tracking-wider text-gray-500"><th class="p-2.5">Data</th><th class="p-2.5">Item</th><th class="p-2.5">Qtd</th><th class="p-2.5">Fornecedor</th><th class="p-2.5">Preço/un</th><th class="p-2.5 text-right">Total</th><th class="p-2.5"></th></tr></thead>
+                <tbody id="compras-corpo"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="flex-[1_1_260px] min-w-0 space-y-4">
+            <div class="bg-white rounded-2xl border border-gray-200 p-4 space-y-3"><h2 class="text-base font-extrabold">Por categoria</h2><div id="compras-categorias" class="space-y-3"></div></div>
+            <div class="bg-[#fff7e6] border border-[#ecd6a6] rounded-2xl p-4 space-y-2.5 text-[#4a3a17]"><h2 class="text-base font-extrabold">Preços que subiram</h2><div id="compras-aumentos" class="space-y-2"></div></div>
+            <div class="bg-white rounded-2xl border border-gray-200 p-4 space-y-2">
+              <h2 class="text-sm font-extrabold flex items-center gap-2"><i class="fa-solid fa-mobile-screen"></i> Guia de Bolso no celular</h2>
+              <p class="text-[11.5px] text-gray-500">Abra este endereço no celular, entre com o e-mail e a senha do painel e toque em "Instalar" (ou "Adicionar à tela inicial").</p>
+              <a id="link-app-bolso" target="_blank" class="text-xs font-bold text-[#8a6a2c] underline break-all"></a>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section id="aba-caixa" class="max-w-6xl w-full mx-auto p-4 sm:p-6 hidden space-y-6">
         <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm flex flex-wrap items-end justify-between gap-3">
           <div class="flex flex-wrap items-end gap-3">
@@ -2117,6 +2166,7 @@ var TITULOS_ABAS = {
   relatorios: ['Relatórios de Vendas', 'Fechamento mensal e exportação em PDF'],
   stock: ['Cardápio e Produtos', 'Gerenciamento de itens, preços, fotos e complementos'],
   precificacao: ['Precificação e Ficha Técnica', 'Insumos, fichas técnicas persistentes e rentabilidade'],
+  compras: ['Compras (Guia de Bolso)', 'Tudo o que foi comprado no mês, anotado pelo celular'],
   financeiro: ['Controle Financeiro', 'Entradas, despesas operacionais, recorrências e resultado'],
   caixa: ['Fechamento de Caixa', 'Conferência diária de pagamentos, gaveta e histórico auditado'],
   estoque: ['Estoque Integrado', 'Saldos de insumos, alertas mínimos e baixa automática por venda'],
@@ -2130,7 +2180,7 @@ var TITULOS_ABAS = {
 // Nome da função que carrega cada aba (procurada no momento do clique)
 var CARREGADORES_ABAS = {
   dashboard: 'carregarDashboard', pedidos: 'carregarPedidos', relatorios: 'carregarRelatorios',
-  stock: 'carregarStock', precificacao: 'carregarModuloPrecificacao', financeiro: 'carregarModuloFinanceiro',
+  stock: 'carregarStock', precificacao: 'carregarModuloPrecificacao', financeiro: 'carregarModuloFinanceiro', compras: 'carregarModuloCompras',
   caixa: 'carregarModuloCaixa', estoque: 'carregarModuloEstoque', clientes: 'carregarModuloClientes',
   entregas: 'carregarModuloEntregas', config: 'carregarConfiguracoesLoja', desempenho: 'carregarModuloDesempenho',
   rentabilidade: 'carregarModuloRentabilidadeAvancada'
@@ -2422,7 +2472,7 @@ async function enviarNotificacaoTeste() {
     var res = await initClient().functions.invoke('notificar-pedido', { body: { teste: true } });
     if (res.error) {
       var msg = String(res.error.message || res.error);
-      if (/not found|404|Failed to send/i.test(msg)) throw new Error('a Edge Function "notificar-pedido" ainda não foi criada no Supabase (passo 2 do LEIA-ME).');
+      if (/not found|404|Failed to send/i.test(msg)) throw new Error('o painel não encontrou a função "notificar-pedido" no Supabase. Confira em Supabase → Edge Functions se ela existe com esse nome exato (passo 1 das notificações no LEIA-ME).');
       throw res.error;
     }
     var d = res.data || {};
@@ -4248,7 +4298,7 @@ var listaDespesasRecorrentes = [];
 
 // Compras de estoque/embalagens já entram no CMV das fichas técnicas.
 // Para não contar o mesmo gasto duas vezes, essas categorias ficam fora do "(-) Despesas Oper." do DRE.
-var CATEGORIAS_FORA_DO_DRE = ['Embalagens'];
+var CATEGORIAS_FORA_DO_DRE = ['Embalagens', 'Insumos'];
 
 function obterPeriodoFinanceiro() {
   var agora = new Date(), ini, fim;
@@ -4527,7 +4577,7 @@ async function carregarMovimentoCaixaDia() {
       return sb.from('pedidos').select('id, total, forma_pagamento, created_at').eq('status', 'Concluído')
         .gte('created_at', ini.toISOString()).lte('created_at', fim.toISOString()).order('id');
     }),
-    sb.from('despesas').select('valor').eq('status', 'Pago').eq('data_pagamento', dataStr)
+    sb.from('despesas').select('valor').eq('status', 'Pago').eq('data_pagamento', dataStr).or('forma_pagamento.is.null,forma_pagamento.eq.Dinheiro')
   ]);
   var pedidos = res[0];
   if (res[1].error) throw res[1].error;
@@ -5143,6 +5193,146 @@ async function alternarEntregasAtivas() {
     aplicarVisualStatusEntregas(ativar);
     toast(ativar ? 'Entregas reativadas no site.' : 'Entregas desativadas: o site agora aceita só retirada.', ativar ? 'ok' : 'aviso');
   } finally { chk.disabled = false; }
+}
+
+  </script>
+  <script>
+/* ===== js/compras.js ===== */
+/* =====================================================================
+ * COMPRAS (GUIA DE BOLSO)
+ * As compras são anotadas no app do celular (bolso.html). Cada compra
+ * já entra sozinha no Financeiro, na Precificação e no Estoque.
+ * ===================================================================== */
+var _compras = { lista: [], mes: null, cat: 'Todas', resumo: null };
+var CORES_CAT_COMPRAS = { 'Insumos': '#411564', 'Embalagens': '#C5A059', 'Gás': '#8d9098', 'Limpeza': '#6b8f9c', 'Manutenção': '#9c7b6b' };
+
+function _mesCompras() {
+  if (!_compras.mes) { var d = new Date(); _compras.mes = new Date(d.getFullYear(), d.getMonth(), 1); }
+  var ini = _compras.mes, fim = new Date(ini.getFullYear(), ini.getMonth() + 1, 0);
+  return { ini: formatarDataInputLocal(ini), fim: formatarDataInputLocal(fim), nome: ini.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) };
+}
+function mudarMesCompras(delta) {
+  var m = _mesCompras(); var d = _compras.mes;
+  _compras.mes = new Date(d.getFullYear(), d.getMonth() + delta, 1);
+  carregarModuloCompras();
+}
+// preço por unidade-base (g, ml ou un), para comparar compras em kg com compras em g
+function precoBaseCompra(c) {
+  var f = { kg: 1000, g: 1, L: 1000, ml: 1, un: 1 }[c.unidade] || 1;
+  var q = Number(c.quantidade) * f;
+  return q > 0 ? Number(c.valor) / q : 0;
+}
+function grupoUnidade(u) { return u === 'kg' || u === 'g' ? 'peso' : u === 'L' || u === 'ml' ? 'vol' : 'un'; }
+function textoPrecoUnitario(c) {
+  var q = Number(c.quantidade);
+  return q > 0 ? brl(Number(c.valor) / q) + '/' + c.unidade : '-';
+}
+
+// itens cujo preço subiu: compara a última compra do mês com a compra anterior do mesmo item
+async function _aumentosDePreco(sb, mes) {
+  var r = await sb.from('compras').select('item_nome, quantidade, unidade, valor, data, id').lte('data', mes.fim).order('data', { ascending: false }).order('id', { ascending: false }).limit(800);
+  if (r.error) return [];
+  var porItem = {};
+  (r.data || []).forEach(function (c) { var k = c.item_nome.trim().toLowerCase(); (porItem[k] = porItem[k] || []).push(c); });
+  var out = [];
+  Object.keys(porItem).forEach(function (k) {
+    var l = porItem[k], ult = l[0];
+    if (ult.data < mes.ini) return;
+    var ant = l.slice(1).find(function (c) { return grupoUnidade(c.unidade) === grupoUnidade(ult.unidade); });
+    if (!ant) return;
+    var a = precoBaseCompra(ant), b = precoBaseCompra(ult);
+    if (a > 0 && b > a * 1.03) out.push({ nome: ult.item_nome, pct: (b / a - 1) * 100 });
+  });
+  return out.sort(function (x, y) { return y.pct - x.pct; }).slice(0, 6);
+}
+
+async function carregarModuloCompras() {
+  var sb = initClient(), mes = _mesCompras();
+  $('compras-mes').textContent = mes.nome.charAt(0).toUpperCase() + mes.nome.slice(1);
+  var link = new URL('bolso.html', location.href).href;
+  $('link-app-bolso').href = link; $('link-app-bolso').textContent = link;
+  var res = await Promise.all([
+    sb.from('compras').select('*').gte('data', mes.ini).lte('data', mes.fim).order('data', { ascending: false }).order('id', { ascending: false }),
+    sb.rpc('bolso_resumo', { p_ini: mes.ini, p_fim: mes.fim }),
+    _aumentosDePreco(sb, mes)
+  ]);
+  if (res[0].error) {
+    $('compras-corpo').innerHTML = '<tr><td colspan="7" class="p-6 text-center text-sm text-rose-600">Rode o instalar.sql novo no Supabase para usar o Guia de Bolso.</td></tr>';
+    return;
+  }
+  _compras.lista = res[0].data || [];
+  _compras.resumo = res[1].data || { vendas: 0, pedidos: 0, despesas: 0, compras: 0, a_pagar: 0 };
+  var r = _compras.resumo, sobra = Number(r.vendas) - Number(r.despesas);
+  $('compras-kpi-vendas').textContent = brl(r.vendas);
+  $('compras-kpi-vendas-sub').textContent = r.pedidos + (r.pedidos === 1 ? ' pedido concluído' : ' pedidos concluídos');
+  $('compras-kpi-compras').textContent = brl(r.compras);
+  $('compras-kpi-compras-sub').textContent = _compras.lista.length + (_compras.lista.length === 1 ? ' compra anotada' : ' compras anotadas');
+  $('compras-kpi-despesas').textContent = brl(r.despesas);
+  $('compras-kpi-despesas-sub').textContent = Number(r.a_pagar) > 0 ? brl(r.a_pagar) + ' ainda a pagar' : 'compras + contas do Financeiro';
+  $('compras-kpi-sobra').textContent = brl(sobra);
+  $('compras-kpi-sobra').style.color = sobra < 0 ? '#fda4af' : '#E2C68A';
+  $('compras-kpi-sobra-sub').textContent = sobra < 0 ? 'gastou mais do que vendeu' : Number(r.vendas) > 0 ? 'sobram ' + numBR(sobra / Number(r.vendas) * 100, 1) + '% do que vendeu' : 'Vendas − Despesas';
+
+  // por categoria
+  var cats = {};
+  _compras.lista.forEach(function (c) { cats[c.categoria] = (cats[c.categoria] || 0) + Number(c.valor); });
+  var total = Object.values(cats).reduce(function (a, b) { return a + b; }, 0);
+  var ordem = Object.keys(cats).sort(function (a, b) { return cats[b] - cats[a]; });
+  $('compras-categorias').innerHTML = ordem.length ? ordem.map(function (k) {
+    return '<div class="space-y-1"><div class="flex justify-between text-[13px]"><span>' + esc(k) + '</span><b>' + brl(cats[k]) + '</b></div>' +
+      '<div class="h-2 bg-[#f0ece4] rounded-full"><div class="h-2 rounded-full" style="width:' + Math.max(2, cats[k] / total * 100).toFixed(1) + '%;background:' + (CORES_CAT_COMPRAS[k] || '#b8b2a5') + '"></div></div></div>';
+  }).join('') : '<p class="text-xs text-gray-400">Nenhuma compra neste mês.</p>';
+  // filtros
+  var filtros = ['Todas'].concat(ordem);
+  if (filtros.indexOf(_compras.cat) === -1) _compras.cat = 'Todas';
+  $('compras-filtros').innerHTML = filtros.map(function (k) {
+    var ativo = k === _compras.cat;
+    return '<button type="button" onclick="filtrarCompras(\'' + esc(k).replace(/'/g, '&#39;') + '\')" class="min-h-[34px] px-3 rounded-full text-xs font-bold cursor-pointer ' + (ativo ? 'bg-[#411564] text-white' : 'bg-white border border-gray-300 text-gray-700') + '">' + esc(k) + '</button>';
+  }).join('');
+  // aumentos
+  var aum = res[2];
+  $('compras-aumentos').innerHTML = aum.length ? aum.map(function (a) {
+    return '<div class="flex justify-between text-[13px]"><span>' + esc(a.nome) + '</span><b>+' + numBR(a.pct, 0) + '%</b></div>';
+  }).join('') : '<p class="text-xs text-[#6b5a35]">Nenhum aumento de preço neste mês.</p>';
+  renderizarTabelaCompras();
+}
+
+function filtrarCompras(cat) { _compras.cat = cat; carregarModuloCompras(); }
+
+function renderizarTabelaCompras() {
+  var l = _compras.lista.filter(function (c) { return _compras.cat === 'Todas' || c.categoria === _compras.cat; });
+  $('compras-corpo').innerHTML = l.length ? l.map(function (c) {
+    var q = numBR(c.quantidade, 3).replace(/,?0+$/, '');
+    return '<tr class="border-t border-[#f0ece4]">' +
+      '<td class="p-2.5 whitespace-nowrap">' + formatarDataBR(c.data).slice(0, 5) + '</td>' +
+      '<td class="p-2.5 font-bold">' + esc(c.item_nome) + (c.foto_url ? ' <a href="' + esc(c.foto_url) + '" target="_blank" rel="noopener" title="Ver foto da nota" class="text-[#8a6a2c]"><i class="fa-solid fa-receipt"></i></a>' : '') + '<div class="text-[11px] text-gray-500 font-normal">' + esc(c.categoria) + (c.forma_pagamento ? ' · ' + esc(c.forma_pagamento) : '') + '</div></td>' +
+      '<td class="p-2.5 whitespace-nowrap">' + q + ' ' + esc(c.unidade) + '</td>' +
+      '<td class="p-2.5">' + esc(c.fornecedor || '-') + '</td>' +
+      '<td class="p-2.5 whitespace-nowrap">' + textoPrecoUnitario(c) + '</td>' +
+      '<td class="p-2.5 text-right font-extrabold whitespace-nowrap">' + brl(c.valor) + '</td>' +
+      '<td class="p-2.5 text-right"><button type="button" onclick="apagarCompra(' + Number(c.id) + ')" aria-label="Apagar compra" class="w-9 h-9 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"><i class="fa-solid fa-trash-can"></i></button></td></tr>';
+  }).join('') : '<tr><td colspan="7" class="p-8 text-center text-sm text-gray-400">Nenhuma compra anotada' + (_compras.cat !== 'Todas' ? ' nesta categoria' : ' neste mês') + '. Anote pelo Guia de Bolso no celular.</td></tr>';
+}
+
+async function apagarCompra(id) {
+  var c = _compras.lista.find(function (x) { return Number(x.id) === Number(id); });
+  if (!c) return;
+  if (!confirm('Apagar a compra "' + c.item_nome + '" de ' + brl(c.valor) + '?\n\nEla também sai do Financeiro' + (Number(c.estoque_qtd) > 0 ? ' e a quantidade é tirada do Estoque' : '') + '.')) return;
+  var r = await initClient().rpc('bolso_apagar_compra', { p_id: Number(id) });
+  if (r.error) { mostrarErro('Erro ao apagar a compra', r.error); return; }
+  if (c.foto_url && typeof apagarFotoSeSobrou === 'function') apagarFotoSeSobrou(c.foto_url);
+  toast('Compra apagada.', 'ok');
+  carregarModuloCompras();
+}
+
+function exportarCompras() {
+  var m = _mesCompras();
+  var linhas = [['Data', 'Item', 'Categoria', 'Quantidade', 'Unidade', 'Preço por unidade', 'Valor', 'Fornecedor', 'Pagamento', 'Observação']];
+  _compras.lista.forEach(function (c) {
+    linhas.push([formatarDataBR(c.data), c.item_nome, c.categoria, numBR(c.quantidade, 3).replace(/,?0+$/, ''), c.unidade,
+      numBR(Number(c.quantidade) > 0 ? c.valor / c.quantidade : 0, 2), numBR(c.valor, 2), c.fornecedor || '', c.forma_pagamento || '', c.observacao || '']);
+  });
+  baixarCSV('compras-' + m.ini.slice(0, 7) + '.csv', linhas);
 }
 
   </script>
