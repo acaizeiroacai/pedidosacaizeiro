@@ -623,11 +623,8 @@
                 <input type="number" step="0.01" id="calc-rateio-fixo" value="0.00" oninput="recalcularPrecoVenda()" class="w-full border border-gray-300 rounded-xl p-2 text-xs font-bold outline-purple-600">
               </div>
               <div>
-                <label for="calc-margem-lucro" class="block text-[10px] font-bold text-[#411564] uppercase mb-1">Lucro Desejado</label>
-                <div class="flex gap-1">
-                  <input type="number" step="0.01" min="0" id="calc-margem-lucro" value="30" oninput="recalcularPrecoVenda()" class="w-full min-w-0 border-2 border-purple-300 bg-purple-50/40 rounded-xl p-2 text-xs font-black text-[#411564] outline-purple-600">
-                  <select id="calc-margem-tipo" aria-label="Lucro em" onchange="recalcularPrecoVenda()" class="w-[4.6rem] flex-shrink-0 border-2 border-purple-300 bg-white rounded-xl p-2 text-xs font-black text-[#411564]"><option value="pct">%</option><option value="reais">R$</option></select>
-                </div>
+                <label class="block text-[10px] font-bold text-[#411564] uppercase mb-1">Margem Desejada (%)</label>
+                <input type="number" step="0.1" id="calc-margem-lucro" value="30" oninput="recalcularPrecoVenda()" class="w-full border-2 border-purple-300 bg-purple-50/40 rounded-xl p-2 text-xs font-black text-[#411564] outline-purple-600">
               </div>
             </div>
 
@@ -4211,8 +4208,7 @@ function carregarFichaTecnicaProduto(silencioso) {
       $('calc-taxa-app').value = f.taxa_app !== null && f.taxa_app !== undefined ? f.taxa_app : 5;
       $('calc-impostos').value = f.impostos !== null && f.impostos !== undefined ? f.impostos : 4;
       $('calc-rateio-fixo').value = f.rateio_fixo || 0;
-      $('calc-margem-lucro').value = f.margem_desejada != null ? f.margem_desejada : 30;
-      $('calc-margem-tipo').value = f.margem_tipo === 'reais' ? 'reais' : 'pct';
+      $('calc-margem-lucro').value = f.margem_desejada || 30;
       badge.className = 'text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
       badge.innerText = 'Ficha salva em ' + formatarDataHora(f.updated_at || f.created_at, true);
     } else {
@@ -4292,8 +4288,7 @@ function lerParametrosPreco() {
     taxa: Math.max(0, parseFloat($('calc-taxa-app').value) || 0),
     impostos: Math.max(0, parseFloat($('calc-impostos').value) || 0),
     rateio: Math.max(0, parseFloat($('calc-rateio-fixo').value) || 0),
-    margem: Math.max(0, parseFloat($('calc-margem-lucro').value) || 0),
-    margemTipo: $('calc-margem-tipo').value === 'reais' ? 'reais' : 'pct'
+    margem: Math.max(0, parseFloat($('calc-margem-lucro').value) || 0)
   };
 }
 
@@ -4301,9 +4296,8 @@ function calcularResultadoFicha() {
   var c = calcularCustosItens(receitaAtual, listaInsumos);
   var par = lerParametrosPreco();
   var custoTotal = c.cmv + par.rateio;
-  // lucro em %: entra junto com taxas e impostos; lucro em R$: soma ao custo e só taxas/impostos ficam em %
-  var pctVariavel = (par.taxa + par.impostos + (par.margemTipo === 'reais' ? 0 : par.margem)) / 100;
-  var precoSugerido = pctVariavel < 1 ? (custoTotal + (par.margemTipo === 'reais' ? par.margem : 0)) / (1 - pctVariavel) : null;
+  var pctVariavel = (par.taxa + par.impostos + par.margem) / 100;
+  var precoSugerido = pctVariavel < 1 ? custoTotal / (1 - pctVariavel) : null;
   var prod = baseCustos.produtos.find(function (p) { return String(p.id) === String(produtoFichaSelecionado); });
   var precoAtual = prod ? Number(prod.preco || 0) : 0;
   var taxasR = precoAtual * (par.taxa + par.impostos) / 100;
@@ -4311,7 +4305,6 @@ function calcularResultadoFicha() {
   return { c: c, par: par, custoTotal: custoTotal, precoSugerido: precoSugerido, precoAtual: precoAtual, lucro: lucro, cmvPct: precoAtual > 0 ? c.cmv / precoAtual * 100 : 0, margemReal: precoAtual > 0 ? lucro / precoAtual * 100 : 0, produto: prod };
 }
 
-function par0Texto() { return $('calc-margem-tipo').value === 'reais' ? 'Taxas + impostos somam 100% ou mais. Reduza as taxas.' : 'Taxas + impostos + lucro somam 100% ou mais. Reduza o lucro desejado.'; }
 function recalcularPrecoVenda() {
   var r = calcularResultadoFicha();
   $('res-custo-insumos').innerText = brl(r.c.insumos);
@@ -4334,7 +4327,7 @@ function recalcularPrecoVenda() {
     alerta.innerText = r.c.invalidos + ' item(ns) com unidade incompatível ou insumo removido. Corrija antes de salvar.';
   } else if (r.precoSugerido === null) {
     alerta.className = base + 'text-white bg-rose-600/80';
-    alerta.innerText = par0Texto();
+    alerta.innerText = 'Taxas + impostos + margem somam 100% ou mais. Reduza a margem desejada.';
   } else if (r.lucro < 0) {
     alerta.className = base + 'text-white bg-rose-600/80';
     alerta.innerText = '⚠️ Prejuízo: o preço atual não cobre o custo. Preço sugerido: ' + brl(r.precoSugerido) + '.';
@@ -4363,7 +4356,7 @@ async function salvarFichaTecnicaProduto() {
       p_dados: {
         custo_insumos: arred(r.c.insumos, 4), custo_embalagens: arred(r.c.embalagens, 4), cmv_unitario: arred(r.c.cmv, 4),
         rateio_fixo: r.par.rateio, custo_total: arred(r.custoTotal, 4), taxa_app: r.par.taxa, impostos: r.par.impostos,
-        margem_desejada: r.par.margem, margem_tipo: r.par.margemTipo, preco_sugerido: r.precoSugerido === null ? 0 : arred(r.precoSugerido),
+        margem_desejada: r.par.margem, preco_sugerido: r.precoSugerido === null ? 0 : arred(r.precoSugerido),
         produto_nome: r.produto ? r.produto.nome : '', preco_venda: r.precoAtual, margem_real: arred(r.margemReal)
       },
       p_itens: itens
