@@ -247,7 +247,8 @@
         </button>
 
         <div id="container-sanfona-complementos" class="hidden p-3.5 border-t border-purple-100 space-y-2 bg-[#fcfaff]">
-          <p class="text-[11px] text-gray-500 mb-2">Selecione frutas, caldas e coberturas especiais para o seu açaí:</p>
+          <p class="text-[11px] text-gray-500 mb-2" id="texto-ajuda-complementos">Selecione frutas, caldas e coberturas especiais para o seu açaí:</p>
+          <div id="aviso-monte" class="hidden text-[11.5px] leading-snug bg-white border border-purple-200 text-[#411564] rounded-xl px-3 py-2 font-semibold"></div>
           <div class="space-y-2" id="lista-adicionais-modal"></div>
         </div>
       </div>
@@ -816,6 +817,8 @@
     var carrinho = [];
     var proximoIdCarrinho = 1;
     var produtoEmEdicao = null;
+    var coposMonte = {};      // copos "Monte o seu" com preço calculado pelo custo (id -> limites)
+    var _simulacaoMonte = 0;  // evita resposta atrasada sobrescrever a mais nova
     var textoPedidoWhatsApp = "";
     var pedidoAtual = null; // { id, token, total, formaPagamento, nome }
 
@@ -942,15 +945,21 @@
 
       var container = document.getElementById('lista-adicionais-modal');
       container.innerHTML = complementosDisponiveis.length ? complementosDisponiveis.map(function (comp, i) {
-        return '<label class="flex items-center justify-between p-2.5 rounded-xl border border-gray-200 hover:border-purple-300 bg-gray-50/50 cursor-pointer text-sm">' +
+        return '<label class="linha-comp flex items-center justify-between p-2.5 rounded-xl border border-gray-200 hover:border-purple-300 bg-gray-50/50 cursor-pointer text-sm" data-i="' + i + '">' +
           '<div class="flex items-center gap-2.5">' +
             '<input type="checkbox" onchange="toggleComplementoModal(' + i + ')" class="w-4 h-4 text-purple-700 rounded focus:ring-purple-500">' +
             '<span class="font-medium text-gray-800">' + esc(comp.nome) + '</span>' +
           '</div>' +
-          '<span class="font-bold text-xs text-purple-900">+ ' + brl(comp.preco) + '</span>' +
+          '<span class="preco-comp font-bold text-xs text-purple-900">' + (prod.monte ? '' : '+ ' + brl(comp.preco)) + '</span>' +
         '</label>';
       }).join('') : '<p class="text-xs text-gray-400">Nenhum complemento disponível no momento.</p>';
 
+      var aviso = document.getElementById('aviso-monte');
+      aviso.classList.toggle('hidden', !prod.monte);
+      document.getElementById('texto-ajuda-complementos').innerText = prod.monte
+        ? 'Monte do seu jeito: cada complemento ocupa o lugar de uma parte do açaí, e o preço se ajusta sozinho.'
+        : 'Selecione frutas, caldas e coberturas especiais para o seu açaí:';
+      if (prod.monte) document.getElementById('container-sanfona-complementos').classList.remove('hidden'), document.getElementById('icone-seta-comp').style.transform = 'rotate(180deg)';
       atualizarTotalModal();
       document.getElementById('modal-produto').classList.remove('hidden');
     }
@@ -960,20 +969,61 @@
       if (!comp || !produtoEmEdicao) return;
       var pos = produtoEmEdicao.complementosEscolhidos.indexOf(comp);
       if (pos >= 0) produtoEmEdicao.complementosEscolhidos.splice(pos, 1);
-      else produtoEmEdicao.complementosEscolhidos.push(comp);
+      else {
+        var lim = produtoEmEdicao.monte && produtoEmEdicao.monte.max_complementos;
+        if (lim != null && produtoEmEdicao.complementosEscolhidos.length >= lim) { atualizarTotalModal(); return; }
+        produtoEmEdicao.complementosEscolhidos.push(comp);
+      }
       atualizarTotalModal();
     }
 
     function atualizarTotalModal() {
       var total = produtoEmEdicao.preco;
       produtoEmEdicao.complementosEscolhidos.forEach(function (c) { total += c.preco; });
-      document.getElementById('modal-prod-total').innerText = brl(total);
+      if (produtoEmEdicao.monte) { atualizarMonte(); }
+      else document.getElementById('modal-prod-total').innerText = brl(total);
       var badge = document.getElementById('badge-complementos-qtd');
       if (badge) {
         var qtd = produtoEmEdicao.complementosEscolhidos.length;
         badge.classList.toggle('hidden', qtd === 0);
         badge.innerText = qtd + (qtd === 1 ? ' selecionado' : ' selecionados');
       }
+    }
+
+    // "Monte o seu": o preço vem do banco (custo dos ingredientes + lucro da loja)
+    async function atualizarMonte() {
+      var p = produtoEmEdicao; if (!p || !p.monte) return;
+      var escolhidos = p.complementosEscolhidos, lim = p.monte.max_complementos, cheio = escolhidos.length >= lim;
+      document.querySelectorAll('#lista-adicionais-modal .linha-comp').forEach(function (l) {
+        var c = complementosDisponiveis[Number(l.getAttribute('data-i'))], marcado = escolhidos.indexOf(c) >= 0;
+        var cb = l.querySelector('input'); cb.checked = marcado; cb.disabled = cheio && !marcado;
+        l.classList.toggle('opacity-40', cheio && !marcado);
+      });
+      var aviso = document.getElementById('aviso-monte');
+      aviso.innerHTML = 'Copo de ' + Math.round(p.monte.capacidade_g) + ' g · até <b>' + lim + '</b> complemento' + (lim === 1 ? '' : 's') +
+        ' <span class="text-gray-500 font-medium">(' + escolhidos.length + ' de ' + lim + ')</span>';
+      var tot = document.getElementById('modal-prod-total');
+      tot.innerText = 'calculando...';
+      var n = ++_simulacaoMonte;
+      var sb = initClient(), r = null;
+      try { r = sb ? await sb.rpc('monte_simular', { p_prod: Number(p.id), p_comps: escolhidos.map(function (c) { return c.id; }) }) : null; } catch (e) { r = null; }
+      if (n !== _simulacaoMonte || produtoEmEdicao !== p) return;
+      if (!r || r.error || !r.data) { // banco antigo ou sem internet: preço fixo, como antes
+        var t = p.preco; escolhidos.forEach(function (c) { t += c.preco; });
+        p.precoMonte = null; tot.innerText = brl(t); return;
+      }
+      var d = r.data, atual = Number(d.preco);
+      p.precoMonte = atual;
+      tot.innerText = brl(atual);
+      aviso.innerHTML += '<br><span class="text-gray-600 font-medium">Açaí no copo: cerca de <b class="text-[#411564]">' + Math.round(d.acai_g) + ' g</b>' + (cheio ? ' · limite de complementos atingido' : '') + '</span>';
+      document.querySelectorAll('#lista-adicionais-modal .linha-comp').forEach(function (l) {
+        var c = complementosDisponiveis[Number(l.getAttribute('data-i'))], el = l.querySelector('.preco-comp');
+        if (escolhidos.indexOf(c) >= 0) { el.innerText = '✓ no copo'; return; }
+        var prox = d.com && d.com[c.id];
+        if (prox == null) { el.innerText = ''; return; }
+        var dif = Number(prox) - atual;
+        el.innerText = dif > 0.004 ? '+ ' + brl(dif) : dif < -0.004 ? '- ' + brl(-dif) : 'sem custo extra';
+      });
     }
 
     function fecharModalProduto() {
@@ -983,8 +1033,10 @@
 
     function confirmarAdicionarItem() {
       if (!produtoEmEdicao || lojaFechadaAviso()) return;
+      if (produtoEmEdicao.monte && document.getElementById('modal-prod-total').innerText === 'calculando...') return;
       var totalItem = produtoEmEdicao.preco;
       produtoEmEdicao.complementosEscolhidos.forEach(function (c) { totalItem += c.preco; });
+      if (produtoEmEdicao.monte && produtoEmEdicao.precoMonte != null) totalItem = produtoEmEdicao.precoMonte;
       carrinho.push({
         cartId: proximoIdCarrinho++,
         produtoId: produtoEmEdicao.id,
@@ -2145,18 +2197,23 @@
       try {
         var respostas = await Promise.all([
           sb.from('CARDAPIO ACAIZEIRO').select('*').order('id'),
-          sb.from('COMPLEMENTOS').select('*').neq('ativo', false).order('nome')
+          sb.from('COMPLEMENTOS').select('*').neq('ativo', false).order('nome'),
+          sb.rpc('monte_copos').then(function (r) { return r; }, function () { return { data: null }; })
         ]);
+        coposMonte = (respostas[2] && !respostas[2].error && respostas[2].data) || {};
         var resCopos = respostas[0], resComp = respostas[1];
         if (resCopos.error) throw resCopos.error;
 
         produtos = (resCopos.data || []).map(function (item) {
           var cat = (item.categoria || "Geral").trim();
-          return {
+          var p0 = {
             id: item.id, categoria: cat, nome: item.nome, desc: item.descricao || "",
             preco: parseFloat(item.preco) || 0, imagem: item.imagem_url || "PURO.png",
-            permiteComplementos: cat.toLowerCase() !== "complementos", ativo: item.ativo !== false
+            permiteComplementos: cat.toLowerCase() !== "complementos", ativo: item.ativo !== false,
+            monte: coposMonte[String(item.id)] || null
           };
+          if (p0.monte && p0.monte.preco_puro != null) p0.preco = Number(p0.monte.preco_puro);
+          return p0;
         });
         var mapa = {};
         produtos.forEach(function (p) {
@@ -2211,5 +2268,107 @@
       }
     });
   </script>
+<script>
+window.COR_SELETOR = "#411564";
+/* SELETOR NO PADRÃO DO SISTEMA
+ * Troca a lista nativa do celular (Android/iPhone) das caixas de seleção
+ * por uma lista com o visual da loja. O <select> continua o mesmo por baixo:
+ * valor, onchange e formulários funcionam igual. */
+(function () {
+  var COR = window.COR_SELETOR || '#411564';
+  var st = document.createElement('style');
+  st.textContent =
+    'select:not([multiple]){-webkit-appearance:none;-moz-appearance:none;appearance:none;' +
+    'background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%236b6e76%27 stroke-width=%272.5%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 9l6 6 6-6%27/%3E%3C/svg%3E");' +
+    'background-repeat:no-repeat;background-position:right .65rem center;background-size:14px;padding-right:2rem!important;cursor:pointer}' +
+    'input[type=checkbox],input[type=radio]{accent-color:' + COR + '}' +
+    '.sel-fundo{position:fixed;inset:0;background:rgba(15,10,25,.45);z-index:2147483000;opacity:0;transition:opacity .16s}' +
+    '.sel-fundo.on{opacity:1}' +
+    '.sel-folha{position:fixed;left:0;right:0;bottom:0;z-index:2147483001;background:#fff;border-radius:20px 20px 0 0;max-height:72vh;display:flex;flex-direction:column;' +
+    'transform:translateY(100%);transition:transform .2s ease,opacity .2s ease;padding-bottom:env(safe-area-inset-bottom);font-family:inherit;box-shadow:0 -8px 30px rgba(0,0,0,.18)}' +
+    '.sel-folha.on{transform:translateY(0)}' +
+    '@media (min-width:640px){.sel-folha{left:50%;right:auto;bottom:auto;top:50%;width:min(440px,92vw);border-radius:18px;transform:translate(-50%,-46%);opacity:0;padding-bottom:0}' +
+    '.sel-folha.on{transform:translate(-50%,-50%);opacity:1}}' +
+    '.sel-cab{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 18px 10px;border-bottom:1px solid #eee}' +
+    '.sel-cab b{font-size:15px;font-weight:800;color:#1f1f24}' +
+    '.sel-cab button{width:36px;height:36px;border:0;border-radius:10px;background:#f2f2f4;color:#555;font-size:20px;line-height:1;cursor:pointer}' +
+    '.sel-lista{overflow-y:auto;padding:6px 8px 10px;-webkit-overflow-scrolling:touch}' +
+    '.sel-op{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:10px 12px;border:0;background:none;border-radius:12px;' +
+    'text-align:left;font:600 14px inherit;font-family:inherit;color:#26262b;cursor:pointer}' +
+    '.sel-op:hover,.sel-op:focus{background:#f5f3f8;outline:none}' +
+    '.sel-op.on{color:' + COR + ';font-weight:800;background:color-mix(in srgb,' + COR + ' 9%,#fff)}' +
+    '.sel-op[disabled]{opacity:.4;cursor:default}' +
+    '.sel-op svg{flex:none}' +
+    '.sel-grupo{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:#8a8a92;padding:10px 12px 4px}';
+  document.head.appendChild(st);
+
+  var aberto = null;
+  function titulo(s) {
+    if (s.getAttribute('aria-label')) return s.getAttribute('aria-label');
+    if (s.id) { var l = document.querySelector('label[for="' + s.id + '"]'); if (l) return l.textContent.trim(); }
+    var p = s.closest('label'); if (p) return p.textContent.replace(s.textContent, '').trim();
+    var ant = s.parentElement && s.parentElement.querySelector('label'); if (ant) return ant.textContent.trim();
+    return 'Escolha uma opção';
+  }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function fechar() {
+    if (!aberto) return;
+    var a = aberto; aberto = null;
+    a.folha.classList.remove('on'); a.fundo.classList.remove('on');
+    setTimeout(function () { a.folha.remove(); a.fundo.remove(); }, 220);
+    try { a.sel.focus({ preventScroll: true }); } catch (e) {}
+  }
+  function abrir(s) {
+    if (aberto) fechar();
+    var marca = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
+    var html = '';
+    Array.prototype.forEach.call(s.children, function (el) {
+      if (el.tagName === 'OPTGROUP') {
+        html += '<div class="sel-grupo">' + esc(el.label) + '</div>';
+        Array.prototype.forEach.call(el.children, function (o) { html += op(o); });
+      } else if (el.tagName === 'OPTION') html += op(el);
+    });
+    function op(o) {
+      if (o.hidden) return '';
+      var on = o.selected;
+      return '<button type="button" role="option" aria-selected="' + on + '" class="sel-op' + (on ? ' on' : '') + '" data-i="' + o.index + '"' + (o.disabled ? ' disabled' : '') + '><span>' + esc(o.textContent.trim() || '—') + '</span>' + (on ? marca : '') + '</button>';
+    }
+    var fundo = document.createElement('div'); fundo.className = 'sel-fundo';
+    var folha = document.createElement('div'); folha.className = 'sel-folha'; folha.setAttribute('role', 'listbox');
+    folha.innerHTML = '<div class="sel-cab"><b>' + esc(titulo(s)) + '</b><button type="button" aria-label="Fechar">&times;</button></div><div class="sel-lista">' + html + '</div>';
+    document.body.appendChild(fundo); document.body.appendChild(folha);
+    aberto = { sel: s, folha: folha, fundo: fundo };
+    fundo.addEventListener('click', fechar);
+    folha.querySelector('.sel-cab button').addEventListener('click', fechar);
+    folha.querySelector('.sel-lista').addEventListener('click', function (e) {
+      var b = e.target.closest('.sel-op'); if (!b || b.disabled) return;
+      var i = Number(b.getAttribute('data-i'));
+      var mudou = s.selectedIndex !== i;
+      s.selectedIndex = i;
+      fechar();
+      if (mudou) { s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); }
+    });
+    requestAnimationFrame(function () { fundo.classList.add('on'); folha.classList.add('on');
+      var atual = folha.querySelector('.sel-op.on'); if (atual) { atual.scrollIntoView({ block: 'center' }); atual.focus({ preventScroll: true }); } });
+  }
+  function alvo(t) { var s = t && t.closest && t.closest('select'); return s && !s.multiple && !s.disabled && !s.hasAttribute('data-nativo') && s.size <= 1 ? s : null; }
+  var toque = null;
+  document.addEventListener('touchstart', function (e) { var s = alvo(e.target); toque = s ? { s: s, x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true, capture: true });
+  document.addEventListener('touchend', function (e) {
+    if (!toque) return;
+    var t = e.changedTouches[0], s = toque.s; var longe = Math.abs(t.clientX - toque.x) > 10 || Math.abs(t.clientY - toque.y) > 10; toque = null;
+    if (longe || alvo(e.target) !== s) return;
+    e.preventDefault(); abrir(s);
+  }, { passive: false, capture: true });
+  document.addEventListener('mousedown', function (e) { var s = alvo(e.target); if (!s || e.button !== 0) return; e.preventDefault(); s.focus({ preventScroll: true }); abrir(s); }, true);
+  document.addEventListener('keydown', function (e) {
+    if (aberto && e.key === 'Escape') { e.preventDefault(); fechar(); return; }
+    var s = alvo(e.target);
+    if (s && (e.key === 'Enter' || e.key === ' ' || (e.altKey && e.key === 'ArrowDown'))) { e.preventDefault(); abrir(s); }
+  }, true);
+  window.addEventListener('popstate', fechar);
+})();
+
+</script>
 </body>
 </html>

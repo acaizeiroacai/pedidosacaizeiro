@@ -1697,6 +1697,27 @@
           <label class="block text-xs font-bold text-gray-700 mb-1">Descrição</label>
           <textarea id="prod-desc" rows="2" class="w-full border border-gray-300 rounded-xl p-2 text-xs outline-purple-600"></textarea>
         </div>
+        <div class="border border-purple-200 rounded-xl p-3 space-y-2.5 bg-purple-50/40">
+          <label class="flex items-center gap-2 text-xs font-extrabold text-[#411564] cursor-pointer"><input type="checkbox" id="monte-ativo" onchange="atualizarSecaoMonte()" class="w-4 h-4 accent-[#411564]"> "Monte o seu": preço calculado pelo custo</label>
+          <div id="monte-campos" class="hidden space-y-2.5">
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="block text-xs font-bold text-gray-700 mb-1">Cabe no copo (g)</label><input type="number" min="1" step="1" id="monte-cap" oninput="simularMonte()" placeholder="500" class="w-full border border-gray-300 rounded-xl p-2.5 text-xs outline-purple-600 bg-white"></div>
+              <div><label class="block text-xs font-bold text-gray-700 mb-1">Máx. complementos</label><input type="number" min="0" step="1" id="monte-max" oninput="simularMonte()" placeholder="3" class="w-full border border-gray-300 rounded-xl p-2.5 text-xs outline-purple-600 bg-white"></div>
+            </div>
+            <div><label class="block text-xs font-bold text-gray-700 mb-1">Ingrediente do açaí</label><select id="monte-acai" onchange="simularMonte()" class="w-full border border-gray-300 rounded-xl p-2.5 text-xs outline-purple-600 bg-white"></select></div>
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">Embalagem (entra no custo)</label>
+              <div id="monte-emb" class="space-y-1.5"></div>
+              <button type="button" onclick="adicionarLinhaEmbalagem()" class="mt-1.5 text-[11px] font-bold text-purple-700 cursor-pointer">+ Adicionar item da embalagem</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="block text-xs font-bold text-gray-700 mb-1">Lucro em</label><select id="monte-lucro-tipo" onchange="simularMonte()" class="w-full border border-gray-300 rounded-xl p-2.5 text-xs outline-purple-600 bg-white"><option value="reais">R$ (valor fixo)</option><option value="pct">% sobre o custo</option></select></div>
+              <div><label class="block text-xs font-bold text-gray-700 mb-1">Lucro</label><input type="number" min="0" step="0.01" id="monte-lucro" oninput="simularMonte()" placeholder="5,00" class="w-full border border-gray-300 rounded-xl p-2.5 text-xs outline-purple-600 bg-white"></div>
+            </div>
+            <div><label class="block text-xs font-bold text-gray-700 mb-1">Arredondar o preço</label><select id="monte-arred" onchange="simularMonte()" class="w-full border border-gray-300 rounded-xl p-2.5 text-xs outline-purple-600 bg-white"><option value="0">Não arredondar</option><option value="0.1">Para cima, de R$ 0,10 em R$ 0,10</option><option value="0.5">Para cima, de R$ 0,50 em R$ 0,50</option></select></div>
+            <div id="monte-simulacao" class="bg-white border border-purple-100 rounded-xl p-2.5 text-[11.5px] text-gray-700 space-y-1"></div>
+          </div>
+        </div>
         <div>
           <label class="block text-xs font-bold text-gray-700 mb-1">Fotografia do Produto</label>
           <input type="file" id="prod-arquivo-foto" accept="image/*" class="w-full text-xs text-gray-500 file:mr-2 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-purple-50 file:text-purple-700 hover:file:bg-purple-100 cursor-pointer">
@@ -1726,6 +1747,26 @@
         <div>
           <label class="block text-xs font-bold text-gray-700 mb-1">Preço Adicional (R$) *</label>
           <input type="number" step="0.01" id="comp-preco" required class="w-full border border-gray-300 rounded-xl p-2.5 text-xs outline-purple-600">
+          <p class="text-[10.5px] text-gray-400 mt-1">Usado nos copos de preço fixo (Tradicional, Moranguete...). Nos copos "Monte o seu" o preço vem do custo abaixo.</p>
+        </div>
+        <div class="bg-purple-50/60 border border-purple-100 rounded-xl p-3 space-y-2.5">
+          <p class="text-[11px] font-extrabold text-[#411564] uppercase tracking-wider">Para o "Monte o seu"</p>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">Ingrediente (da Precificação)</label>
+            <select id="comp-insumo" onchange="atualizarUnidadePorcao()" class="w-full border border-gray-300 rounded-xl p-2.5 text-xs outline-purple-600 bg-white"><option value="">Sem ingrediente (cobra o preço adicional)</option></select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">Porção no copo</label>
+              <div class="flex items-center gap-1.5"><input type="number" step="0.01" min="0" id="comp-porcao" oninput="atualizarUnidadePorcao()" placeholder="100" class="w-full border border-gray-300 rounded-xl p-2.5 text-xs outline-purple-600 bg-white"><span id="comp-porcao-un" class="text-xs font-bold text-gray-500 w-14">g</span></div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">Ocupa no copo</label>
+              <div class="flex items-center gap-1.5"><input type="number" step="1" min="0" id="comp-ocupa" placeholder="100" class="w-full border border-gray-300 rounded-xl p-2.5 text-xs outline-purple-600 bg-white"><span class="text-xs font-bold text-gray-500 w-14">g</span></div>
+            </div>
+          </div>
+          <p id="comp-custo-porcao" class="text-[11px] text-gray-600"></p>
+          <p class="text-[10.5px] text-gray-400">"Ocupa no copo" é quanto de açaí esse complemento tira do copo. Frutas: porção em unidades (ex.: 0,5 banana) e o espaço que ocupam.</p>
         </div>
         <div class="pt-2 flex gap-2">
           <button type="button" onclick="fecharModalComplemento()" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-2.5 rounded-xl text-xs cursor-pointer">Cancelar</button>
@@ -3412,11 +3453,13 @@ async function carregarStock() {
   if (!sb) return;
   var res = await Promise.all([
     sb.from(TABELA_CARDAPIO).select('*').order('categoria').order('nome'),
-    sb.from(TABELA_COMPLEMENTOS).select('*').order('nome')
+    sb.from(TABELA_COMPLEMENTOS).select('*').order('nome'),
+    sb.from('insumos_precificacao').select('id, nome, unidade, qtd_embalagem, preco_pago').order('nome')
   ]);
   if (res[0].error) throw res[0].error;
   listaGlobalProdutos = res[0].data || [];
   listaGlobalComplementos = res[1].data || [];
+  listaInsumosMonte = res[2].data || [];
 
   var cCopos = $('lista-copos-stock');
   cCopos.innerHTML = listaGlobalProdutos.length ? listaGlobalProdutos.map(function (copo) {
@@ -3427,7 +3470,7 @@ async function carregarStock() {
       ? '<img src="' + esc(img) + '" alt="" loading="lazy" class="w-10 h-10 object-cover rounded-lg flex-shrink-0 bg-purple-50" onerror="this.onerror=null;this.src=\'PURO.png\'">'
       : '<div class="w-10 h-10 bg-purple-100 text-[#411564] font-bold text-xs flex items-center justify-center rounded-lg flex-shrink-0">IMG</div>';
     return '<div class="py-3 flex items-center justify-between gap-3"><div class="flex items-center gap-3 min-w-0 flex-1">' + foto +
-      '<div class="min-w-0"><p class="text-sm font-bold text-gray-800 truncate">' + esc(copo.nome) + '</p><p class="text-xs text-gray-400">' + esc(copo.categoria || '') + ' — <span class="text-purple-900 font-extrabold">' + brl(copo.preco) + '</span></p></div></div>' +
+      '<div class="min-w-0"><p class="text-sm font-bold text-gray-800 truncate">' + esc(copo.nome) + '</p><p class="text-xs text-gray-400">' + esc(copo.categoria || '') + ' — <span class="text-purple-900 font-extrabold">' + (copo.monte ? 'puro ' : '') + brl(copo.preco) + '</span>' + (copo.monte ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-purple-100 text-[#411564] text-[10px] font-bold">Monte o seu · até ' + Number(copo.monte.max_complementos || 0) + ' compl.</span>' : '') + '</p></div></div>' +
       '<div class="flex items-center gap-2"><button onclick="toggleItem(\'cardapio\', ' + Number(copo.id) + ', ' + disp + ')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ' + cls + '">' + (disp ? 'Disponível' : 'Esgotado') + '</button>' +
       '<button onclick="editarProduto(' + Number(copo.id) + ')" title="Editar" class="p-1.5 text-gray-500 hover:text-purple-700 hover:bg-purple-50 rounded-lg transition cursor-pointer"><i class="fa-solid fa-pen-to-square"></i></button>' +
       '<button onclick="excluirItem(\'cardapio\', ' + Number(copo.id) + ')" title="Excluir" class="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"><i class="fa-solid fa-trash"></i></button></div></div>';
@@ -3437,7 +3480,7 @@ async function carregarStock() {
   cComp.innerHTML = listaGlobalComplementos.length ? listaGlobalComplementos.map(function (comp, idx) {
     var disp = comp.ativo !== false;
     var cls = disp ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-red-100 text-red-800 border border-red-300';
-    return '<div class="py-2.5 flex items-center justify-between"><div><p class="text-sm font-bold text-gray-800">' + esc(comp.nome) + '</p><p class="text-xs text-gray-400">+ ' + brl(comp.preco) + '</p></div>' +
+    return '<div class="py-2.5 flex items-center justify-between"><div><p class="text-sm font-bold text-gray-800">' + esc(comp.nome) + '</p><p class="text-xs text-gray-400">+ ' + brl(comp.preco) + (comp.insumo_id ? ' · <span class="text-purple-800">' + textoPorcaoComplemento(comp) + '</span>' : ' · <span class="text-amber-600">sem ingrediente</span>') + '</p></div>' +
       '<div class="flex items-center gap-2"><button onclick="toggleItem(\'complemento\', ' + idx + ', ' + disp + ')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ' + cls + '">' + (disp ? 'Disponível' : 'Esgotado') + '</button>' +
       '<button onclick="editarComplemento(' + idx + ')" title="Editar" class="p-1.5 text-gray-500 hover:text-purple-700 hover:bg-purple-50 rounded-lg transition cursor-pointer"><i class="fa-solid fa-pen-to-square"></i></button>' +
       '<button onclick="excluirItem(\'complemento\', ' + idx + ')" title="Excluir" class="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"><i class="fa-solid fa-trash"></i></button></div></div>';
@@ -3500,6 +3543,7 @@ function abrirModalProduto() {
   $('prod-edit-id').value = '';
   popularSelectCategorias('');
   $('titulo-modal-produto').innerText = 'Novo Produto';
+  preencherCamposMonte(null);
   $('modal-form-produto').classList.remove('hidden');
 }
 function fecharModalProduto() { $('modal-form-produto').classList.add('hidden'); }
@@ -3515,6 +3559,7 @@ function editarProduto(id) {
   $('prod-desc').value = p.descricao || '';
   $('prod-foto-url').value = p.imagem_url || '';
   $('titulo-modal-produto').innerText = 'Editar Produto #' + p.id;
+  preencherCamposMonte(p.monte || null);
   $('modal-form-produto').classList.remove('hidden');
 }
 
@@ -3541,6 +3586,10 @@ async function salvarProduto(e) {
       urlFoto = sb.storage.from('fotos-produtos').getPublicUrl(nomeArq).data.publicUrl;
     }
     var dados = { nome: nome, categoria: categoria, preco: arred(preco), descricao: $('prod-desc').value.trim(), imagem_url: urlFoto || 'PURO.png' };
+    var monte = lerCamposMonte();
+    if (monte === false) return;
+    dados.monte = monte;
+    if (monte) { var puro = calcularPrecoMonte(monte, []); if (puro) dados.preco = puro.preco; } // no cardápio aparece o preço do copo puro
     if (!id) dados.ativo = true;
     var res = id ? await sb.from(TABELA_CARDAPIO).update(dados).eq('id', id) : await sb.from(TABELA_CARDAPIO).insert([dados]);
     if (res.error) { mostrarErro('Erro ao salvar produto', res.error); return; }
@@ -3550,12 +3599,123 @@ async function salvarProduto(e) {
   } finally { setBotaoCarregando(btn, false, 'Guardar Item'); }
 }
 
+
+/* ---------------------------------------------------------------------
+ * MONTE O SEU: preço pelo custo (ingredientes da Precificação) + lucro
+ * O cálculo de verdade é refeito no Supabase (monte_preco) a cada pedido.
+ * ------------------------------------------------------------------- */
+var listaInsumosMonte = [];
+function _insumoMonte(id) { return listaInsumosMonte.find(function (i) { return String(i.id) === String(id); }); }
+function unidadeBaseInsumo(ins) { var u = String(ins && ins.unidade || '').toLowerCase(); return u === 'kg' || u === 'g' ? 'g' : u === 'l' || u === 'ml' ? 'ml' : 'un'; }
+function custoBaseInsumo(id) {
+  var i = _insumoMonte(id); if (!i || !(Number(i.qtd_embalagem) > 0)) return 0;
+  var f = { kg: 1000, l: 1000 }[String(i.unidade || '').toLowerCase()] || 1;
+  return Number(i.preco_pago) / (Number(i.qtd_embalagem) * f);
+}
+function preencherSelectInsumos(sel, valor, vazio) {
+  sel.innerHTML = '<option value="">' + esc(vazio) + '</option>' + listaInsumosMonte.map(function (i) {
+    return '<option value="' + Number(i.id) + '"' + (String(i.id) === String(valor) ? ' selected' : '') + '>' + esc(i.nome) + ' (' + esc(i.qtd_embalagem) + ' ' + esc(i.unidade) + ' = ' + brl(i.preco_pago) + ')</option>';
+  }).join('');
+}
+function textoPorcaoComplemento(c) {
+  var ins = _insumoMonte(c.insumo_id), un = ins ? unidadeBaseInsumo(ins) : 'g';
+  var q = Number(c.porcao || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+  return q + ' ' + (un === 'un' ? 'un.' : un) + ' · custo ' + brl(Number(c.porcao || 0) * custoBaseInsumo(c.insumo_id)) + ' · ocupa ' + Number(c.ocupa_g != null ? c.ocupa_g : 100) + ' g';
+}
+function atualizarUnidadePorcao() {
+  var id = $('comp-insumo').value, ins = _insumoMonte(id), un = ins ? unidadeBaseInsumo(ins) : 'g';
+  $('comp-porcao-un').textContent = un === 'un' ? 'unid.' : un;
+  var p = parseFloat($('comp-porcao').value);
+  $('comp-custo-porcao').textContent = id && p > 0 ? 'Custo desta porção: ' + brl(p * custoBaseInsumo(id)) : (id ? 'Informe a porção para ver o custo.' : '');
+}
+function preencherCamposMonte(m) {
+  $('monte-ativo').checked = !!m;
+  $('monte-cap').value = m ? m.capacidade_g : '';
+  $('monte-max').value = m ? m.max_complementos : '';
+  var acaiPadrao = m ? m.acai_insumo_id : ((listaInsumosMonte.find(function (i) { return /a[çc]a[ií]/i.test(i.nome); }) || {}).id || '');
+  preencherSelectInsumos($('monte-acai'), acaiPadrao, 'Escolha o ingrediente do açaí...');
+  $('monte-emb').innerHTML = '';
+  (m && m.embalagem || []).forEach(function (e) { adicionarLinhaEmbalagem(e.insumo_id, e.qtd); });
+  $('monte-lucro-tipo').value = m ? (m.lucro_tipo || 'reais') : 'reais';
+  $('monte-lucro').value = m ? m.lucro_valor : '';
+  $('monte-arred').value = m ? String(m.arredondar || 0) : '0';
+  atualizarSecaoMonte();
+}
+function atualizarSecaoMonte() {
+  var on = $('monte-ativo').checked;
+  $('monte-campos').classList.toggle('hidden', !on);
+  $('prod-preco').readOnly = on;
+  $('prod-preco').classList.toggle('bg-gray-100', on);
+  if (on) simularMonte();
+}
+function adicionarLinhaEmbalagem(id, qtd) {
+  var d = document.createElement('div');
+  d.className = 'flex items-center gap-1.5 linha-emb';
+  d.innerHTML = '<select class="emb-ins flex-1 min-w-0 border border-gray-300 rounded-xl p-2 text-xs bg-white" onchange="simularMonte()"></select>' +
+    '<input type="number" min="0" step="0.01" class="emb-qtd w-16 border border-gray-300 rounded-xl p-2 text-xs" value="' + (qtd != null ? qtd : 1) + '" oninput="simularMonte()" aria-label="Quantidade">' +
+    '<button type="button" class="w-8 h-8 text-gray-400 hover:text-red-600 cursor-pointer" aria-label="Tirar" onclick="this.parentNode.remove();simularMonte()">&times;</button>';
+  $('monte-emb').appendChild(d);
+  preencherSelectInsumos(d.querySelector('.emb-ins'), id || '', 'Escolha...');
+  simularMonte();
+}
+function lerCamposMonte(silencioso) {
+  if (!$('monte-ativo').checked) return null;
+  var m = { capacidade_g: parseFloat($('monte-cap').value), max_complementos: parseInt($('monte-max').value, 10),
+    acai_insumo_id: Number($('monte-acai').value) || null, embalagem: [],
+    lucro_tipo: $('monte-lucro-tipo').value, lucro_valor: parseFloat($('monte-lucro').value) || 0, arredondar: parseFloat($('monte-arred').value) || 0 };
+  document.querySelectorAll('#monte-emb .linha-emb').forEach(function (l) {
+    var id = Number(l.querySelector('.emb-ins').value), q = parseFloat(l.querySelector('.emb-qtd').value);
+    if (id && q > 0) m.embalagem.push({ insumo_id: id, qtd: q });
+  });
+  if (silencioso) return m;
+  if (!(m.capacidade_g > 0)) { toast('Informe quantos gramas cabem no copo.', 'aviso'); return false; }
+  if (!(m.max_complementos >= 0)) { toast('Informe o máximo de complementos.', 'aviso'); return false; }
+  if (!m.acai_insumo_id) { toast('Escolha o ingrediente do açaí.', 'aviso'); return false; }
+  return m;
+}
+// mesma conta do Supabase (monte_preco), só para mostrar a simulação no painel
+function calcularPrecoMonte(m, comps) {
+  if (!m || !(m.capacidade_g > 0)) return null;
+  var ocupa = 0, custoComp = 0, fixo = 0;
+  comps.forEach(function (c) {
+    ocupa += Number(c.ocupa_g != null ? c.ocupa_g : 100);
+    if (c.insumo_id && Number(c.porcao) > 0) custoComp += Number(c.porcao) * custoBaseInsumo(c.insumo_id); else fixo += Number(c.preco || 0);
+  });
+  var acaiG = Math.max(0, m.capacidade_g - ocupa);
+  var emb = (m.embalagem || []).reduce(function (s, e) { return s + Number(e.qtd || 1) * custoBaseInsumo(e.insumo_id); }, 0);
+  var custo = acaiG * custoBaseInsumo(m.acai_insumo_id) + custoComp + emb;
+  var preco = (m.lucro_tipo === 'pct' ? custo * (1 + (m.lucro_valor || 0) / 100) : custo + (m.lucro_valor || 0)) + fixo;
+  if (m.arredondar > 0) preco = Math.ceil(Math.round(preco / m.arredondar * 1e6) / 1e6) * m.arredondar;
+  return { preco: Math.round(preco * 100) / 100, custo: custo, acaiG: acaiG, emb: emb };
+}
+function simularMonte() {
+  var box = $('monte-simulacao'); if (!box || !$('monte-ativo').checked) return;
+  var m = lerCamposMonte(true);
+  if (!(m.capacidade_g > 0) || !m.acai_insumo_id) { box.innerHTML = '<span class="text-gray-400">Preencha o tamanho e o açaí para ver a simulação.</span>'; return; }
+  var puro = calcularPrecoMonte(m, []);
+  $('prod-preco').value = puro.preco.toFixed(2);
+  var comps = listaGlobalComplementos.filter(function (c) { return c.ativo !== false; });
+  var linhas = ['<p><b>Copo puro</b> (' + Math.round(puro.acaiG) + ' g de açaí): custo ' + brl(puro.custo) + ' → <b class="text-[#411564]">' + brl(puro.preco) + '</b></p>'];
+  var n = Math.min(m.max_complementos || 0, comps.length);
+  if (n > 0) {
+    var ord = comps.map(function (c) { return { c: c, p: calcularPrecoMonte(m, [c]).preco }; }).sort(function (a, b) { return a.p - b.p; });
+    var baratos = ord.slice(0, n).map(function (x) { return x.c; }), caros = ord.slice(-n).map(function (x) { return x.c; });
+    var a = calcularPrecoMonte(m, baratos), b = calcularPrecoMonte(m, caros);
+    linhas.push('<p><b>Com ' + n + ' complemento' + (n > 1 ? 's' : '') + '</b> (' + Math.round(Math.min(a.acaiG, b.acaiG)) + '–' + Math.round(Math.max(a.acaiG, b.acaiG)) + ' g de açaí): de <b>' + brl(Math.min(a.preco, b.preco)) + '</b> a <b>' + brl(Math.max(a.preco, b.preco)) + '</b></p>');
+  }
+  var semIng = comps.filter(function (c) { return !c.insumo_id; }).length;
+  if (semIng) linhas.push('<p class="text-amber-700">' + semIng + ' complemento(s) ainda sem ingrediente: neles entra o "preço adicional".</p>');
+  box.innerHTML = linhas.join('');
+}
+
 var _complementoEditando = null;
 function abrirModalComplemento() {
   _complementoEditando = null;
   $('form-cad-comp').reset();
   $('comp-edit-id').value = '';
   $('titulo-modal-complemento').innerText = 'Novo Complemento';
+  preencherSelectInsumos($('comp-insumo'), '', 'Sem ingrediente (cobra o preço adicional)');
+  $('comp-ocupa').value = 100; atualizarUnidadePorcao();
   $('modal-form-complemento').classList.remove('hidden');
 }
 function fecharModalComplemento() { $('modal-form-complemento').classList.add('hidden'); }
@@ -3567,6 +3727,10 @@ function editarComplemento(idx) {
   $('comp-edit-id').value = String(c.id);
   $('comp-nome').value = c.nome || '';
   $('comp-preco').value = c.preco || '';
+  preencherSelectInsumos($('comp-insumo'), c.insumo_id || '', 'Sem ingrediente (cobra o preço adicional)');
+  $('comp-porcao').value = c.porcao != null ? c.porcao : '';
+  $('comp-ocupa').value = c.ocupa_g != null ? c.ocupa_g : 100;
+  atualizarUnidadePorcao();
   $('titulo-modal-complemento').innerText = 'Editar Complemento';
   $('modal-form-complemento').classList.remove('hidden');
 }
@@ -3577,6 +3741,11 @@ async function salvarComplemento(e) {
   var preco = parseFloat($('comp-preco').value);
   if (!(preco >= 0)) { toast('Informe um preço válido.', 'aviso'); return; }
   var dados = { nome: $('comp-nome').value.trim(), preco: arred(preco) };
+  var insId = $('comp-insumo').value, porcao = parseFloat($('comp-porcao').value), ocupa = parseFloat($('comp-ocupa').value);
+  if (insId && !(porcao > 0)) { toast('Informe a porção do ingrediente que vai no copo.', 'aviso'); return; }
+  dados.insumo_id = insId ? Number(insId) : null;
+  dados.porcao = insId ? porcao : null;
+  dados.ocupa_g = ocupa >= 0 ? ocupa : 100;
   var sb = initClient();
   setBotaoCarregando(btn, true);
   try {
@@ -5579,5 +5748,107 @@ window.addEventListener('DOMContentLoaded', function () {
 });
 
   </script>
+<script>
+window.COR_SELETOR = "#411564";
+/* SELETOR NO PADRÃO DO SISTEMA
+ * Troca a lista nativa do celular (Android/iPhone) das caixas de seleção
+ * por uma lista com o visual da loja. O <select> continua o mesmo por baixo:
+ * valor, onchange e formulários funcionam igual. */
+(function () {
+  var COR = window.COR_SELETOR || '#411564';
+  var st = document.createElement('style');
+  st.textContent =
+    'select:not([multiple]){-webkit-appearance:none;-moz-appearance:none;appearance:none;' +
+    'background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%236b6e76%27 stroke-width=%272.5%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 9l6 6 6-6%27/%3E%3C/svg%3E");' +
+    'background-repeat:no-repeat;background-position:right .65rem center;background-size:14px;padding-right:2rem!important;cursor:pointer}' +
+    'input[type=checkbox],input[type=radio]{accent-color:' + COR + '}' +
+    '.sel-fundo{position:fixed;inset:0;background:rgba(15,10,25,.45);z-index:2147483000;opacity:0;transition:opacity .16s}' +
+    '.sel-fundo.on{opacity:1}' +
+    '.sel-folha{position:fixed;left:0;right:0;bottom:0;z-index:2147483001;background:#fff;border-radius:20px 20px 0 0;max-height:72vh;display:flex;flex-direction:column;' +
+    'transform:translateY(100%);transition:transform .2s ease,opacity .2s ease;padding-bottom:env(safe-area-inset-bottom);font-family:inherit;box-shadow:0 -8px 30px rgba(0,0,0,.18)}' +
+    '.sel-folha.on{transform:translateY(0)}' +
+    '@media (min-width:640px){.sel-folha{left:50%;right:auto;bottom:auto;top:50%;width:min(440px,92vw);border-radius:18px;transform:translate(-50%,-46%);opacity:0;padding-bottom:0}' +
+    '.sel-folha.on{transform:translate(-50%,-50%);opacity:1}}' +
+    '.sel-cab{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 18px 10px;border-bottom:1px solid #eee}' +
+    '.sel-cab b{font-size:15px;font-weight:800;color:#1f1f24}' +
+    '.sel-cab button{width:36px;height:36px;border:0;border-radius:10px;background:#f2f2f4;color:#555;font-size:20px;line-height:1;cursor:pointer}' +
+    '.sel-lista{overflow-y:auto;padding:6px 8px 10px;-webkit-overflow-scrolling:touch}' +
+    '.sel-op{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:10px 12px;border:0;background:none;border-radius:12px;' +
+    'text-align:left;font:600 14px inherit;font-family:inherit;color:#26262b;cursor:pointer}' +
+    '.sel-op:hover,.sel-op:focus{background:#f5f3f8;outline:none}' +
+    '.sel-op.on{color:' + COR + ';font-weight:800;background:color-mix(in srgb,' + COR + ' 9%,#fff)}' +
+    '.sel-op[disabled]{opacity:.4;cursor:default}' +
+    '.sel-op svg{flex:none}' +
+    '.sel-grupo{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:#8a8a92;padding:10px 12px 4px}';
+  document.head.appendChild(st);
+
+  var aberto = null;
+  function titulo(s) {
+    if (s.getAttribute('aria-label')) return s.getAttribute('aria-label');
+    if (s.id) { var l = document.querySelector('label[for="' + s.id + '"]'); if (l) return l.textContent.trim(); }
+    var p = s.closest('label'); if (p) return p.textContent.replace(s.textContent, '').trim();
+    var ant = s.parentElement && s.parentElement.querySelector('label'); if (ant) return ant.textContent.trim();
+    return 'Escolha uma opção';
+  }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function fechar() {
+    if (!aberto) return;
+    var a = aberto; aberto = null;
+    a.folha.classList.remove('on'); a.fundo.classList.remove('on');
+    setTimeout(function () { a.folha.remove(); a.fundo.remove(); }, 220);
+    try { a.sel.focus({ preventScroll: true }); } catch (e) {}
+  }
+  function abrir(s) {
+    if (aberto) fechar();
+    var marca = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
+    var html = '';
+    Array.prototype.forEach.call(s.children, function (el) {
+      if (el.tagName === 'OPTGROUP') {
+        html += '<div class="sel-grupo">' + esc(el.label) + '</div>';
+        Array.prototype.forEach.call(el.children, function (o) { html += op(o); });
+      } else if (el.tagName === 'OPTION') html += op(el);
+    });
+    function op(o) {
+      if (o.hidden) return '';
+      var on = o.selected;
+      return '<button type="button" role="option" aria-selected="' + on + '" class="sel-op' + (on ? ' on' : '') + '" data-i="' + o.index + '"' + (o.disabled ? ' disabled' : '') + '><span>' + esc(o.textContent.trim() || '—') + '</span>' + (on ? marca : '') + '</button>';
+    }
+    var fundo = document.createElement('div'); fundo.className = 'sel-fundo';
+    var folha = document.createElement('div'); folha.className = 'sel-folha'; folha.setAttribute('role', 'listbox');
+    folha.innerHTML = '<div class="sel-cab"><b>' + esc(titulo(s)) + '</b><button type="button" aria-label="Fechar">&times;</button></div><div class="sel-lista">' + html + '</div>';
+    document.body.appendChild(fundo); document.body.appendChild(folha);
+    aberto = { sel: s, folha: folha, fundo: fundo };
+    fundo.addEventListener('click', fechar);
+    folha.querySelector('.sel-cab button').addEventListener('click', fechar);
+    folha.querySelector('.sel-lista').addEventListener('click', function (e) {
+      var b = e.target.closest('.sel-op'); if (!b || b.disabled) return;
+      var i = Number(b.getAttribute('data-i'));
+      var mudou = s.selectedIndex !== i;
+      s.selectedIndex = i;
+      fechar();
+      if (mudou) { s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); }
+    });
+    requestAnimationFrame(function () { fundo.classList.add('on'); folha.classList.add('on');
+      var atual = folha.querySelector('.sel-op.on'); if (atual) { atual.scrollIntoView({ block: 'center' }); atual.focus({ preventScroll: true }); } });
+  }
+  function alvo(t) { var s = t && t.closest && t.closest('select'); return s && !s.multiple && !s.disabled && !s.hasAttribute('data-nativo') && s.size <= 1 ? s : null; }
+  var toque = null;
+  document.addEventListener('touchstart', function (e) { var s = alvo(e.target); toque = s ? { s: s, x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true, capture: true });
+  document.addEventListener('touchend', function (e) {
+    if (!toque) return;
+    var t = e.changedTouches[0], s = toque.s; var longe = Math.abs(t.clientX - toque.x) > 10 || Math.abs(t.clientY - toque.y) > 10; toque = null;
+    if (longe || alvo(e.target) !== s) return;
+    e.preventDefault(); abrir(s);
+  }, { passive: false, capture: true });
+  document.addEventListener('mousedown', function (e) { var s = alvo(e.target); if (!s || e.button !== 0) return; e.preventDefault(); s.focus({ preventScroll: true }); abrir(s); }, true);
+  document.addEventListener('keydown', function (e) {
+    if (aberto && e.key === 'Escape') { e.preventDefault(); fechar(); return; }
+    var s = alvo(e.target);
+    if (s && (e.key === 'Enter' || e.key === ' ' || (e.altKey && e.key === 'ArrowDown'))) { e.preventDefault(); abrir(s); }
+  }, true);
+  window.addEventListener('popstate', fechar);
+})();
+
+</script>
 </body>
 </html>
