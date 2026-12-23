@@ -1745,15 +1745,15 @@
           <input type="text" id="comp-nome" required class="w-full border border-gray-300 rounded-xl p-2.5 text-xs outline-purple-600">
         </div>
         <div>
-          <label class="block text-xs font-bold text-gray-700 mb-1">Preço Adicional (R$) *</label>
-          <input type="number" step="0.01" id="comp-preco" required class="w-full border border-gray-300 rounded-xl p-2.5 text-xs outline-purple-600">
-          <p class="text-[10.5px] text-gray-400 mt-1">Usado nos copos de preço fixo (Tradicional, Moranguete...). Nos copos "Monte o seu" o preço vem do custo abaixo.</p>
+          <label class="block text-xs font-bold text-gray-700 mb-1">Preço do complemento (R$) *</label>
+          <input type="number" step="0.01" id="comp-preco" oninput="if(window.atualizarUnidadePorcao)atualizarUnidadePorcao()" required class="w-full border border-gray-300 rounded-xl p-2.5 text-xs outline-purple-600">
+          <p class="text-[10.5px] text-gray-400 mt-1">É o que o cliente paga por este complemento, em qualquer copo.</p>
         </div>
         <div class="bg-purple-50/60 border border-purple-100 rounded-xl p-3 space-y-2.5">
           <p class="text-[11px] font-extrabold text-[#411564] uppercase tracking-wider">Para o "Monte o seu"</p>
           <div>
-            <label class="block text-xs font-bold text-gray-700 mb-1">Ingrediente (da Precificação)</label>
-            <select id="comp-insumo" onchange="atualizarUnidadePorcao()" class="w-full border border-gray-300 rounded-xl p-2.5 text-xs outline-purple-600 bg-white"><option value="">Sem ingrediente (cobra o preço adicional)</option></select>
+            <label class="block text-xs font-bold text-gray-700 mb-1">Ingrediente (opcional, só para ver o seu lucro)</label>
+            <select id="comp-insumo" onchange="atualizarUnidadePorcao()" class="w-full border border-gray-300 rounded-xl p-2.5 text-xs outline-purple-600 bg-white"><option value="">Nenhum</option></select>
           </div>
           <div class="grid grid-cols-2 gap-2">
             <div>
@@ -1766,7 +1766,7 @@
             </div>
           </div>
           <p id="comp-custo-porcao" class="text-[11px] text-gray-600"></p>
-          <p class="text-[10.5px] text-gray-400">"Ocupa no copo" é quanto de açaí esse complemento tira do copo. Frutas: porção em unidades (ex.: 0,5 banana) e o espaço que ocupam.</p>
+          <p class="text-[10.5px] text-gray-400">"Ocupa no copo" é quanto de açaí esse complemento tira do copo (normalmente 100 g). Frutas: porção em unidades (ex.: 0,5 banana).</p>
         </div>
         <div class="pt-2 flex gap-2">
           <button type="button" onclick="fecharModalComplemento()" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-2.5 rounded-xl text-xs cursor-pointer">Cancelar</button>
@@ -3480,7 +3480,7 @@ async function carregarStock() {
   cComp.innerHTML = listaGlobalComplementos.length ? listaGlobalComplementos.map(function (comp, idx) {
     var disp = comp.ativo !== false;
     var cls = disp ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-red-100 text-red-800 border border-red-300';
-    return '<div class="py-2.5 flex items-center justify-between"><div><p class="text-sm font-bold text-gray-800">' + esc(comp.nome) + '</p><p class="text-xs text-gray-400">+ ' + brl(comp.preco) + (comp.insumo_id ? ' · <span class="text-purple-800">' + textoPorcaoComplemento(comp) + '</span>' : ' · <span class="text-amber-600">sem ingrediente</span>') + '</p></div>' +
+    return '<div class="py-2.5 flex items-center justify-between"><div><p class="text-sm font-bold text-gray-800">' + esc(comp.nome) + '</p><p class="text-xs text-gray-400">+ ' + brl(comp.preco) + ' · <span class="text-purple-800">' + textoPorcaoComplemento(comp) + '</span>' + '</p></div>' +
       '<div class="flex items-center gap-2"><button onclick="toggleItem(\'complemento\', ' + idx + ', ' + disp + ')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ' + cls + '">' + (disp ? 'Disponível' : 'Esgotado') + '</button>' +
       '<button onclick="editarComplemento(' + idx + ')" title="Editar" class="p-1.5 text-gray-500 hover:text-purple-700 hover:bg-purple-50 rounded-lg transition cursor-pointer"><i class="fa-solid fa-pen-to-square"></i></button>' +
       '<button onclick="excluirItem(\'complemento\', ' + idx + ')" title="Excluir" class="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"><i class="fa-solid fa-trash"></i></button></div></div>';
@@ -3618,15 +3618,17 @@ function preencherSelectInsumos(sel, valor, vazio) {
   }).join('');
 }
 function textoPorcaoComplemento(c) {
-  var ins = _insumoMonte(c.insumo_id), un = ins ? unidadeBaseInsumo(ins) : 'g';
-  var q = Number(c.porcao || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
-  return q + ' ' + (un === 'un' ? 'un.' : un) + ' · custo ' + brl(Number(c.porcao || 0) * custoBaseInsumo(c.insumo_id)) + ' · ocupa ' + Number(c.ocupa_g != null ? c.ocupa_g : 100) + ' g';
+  var t = 'ocupa ' + Number(c.ocupa_g != null ? c.ocupa_g : 100) + ' g';
+  if (!c.insumo_id || !(Number(c.porcao) > 0)) return t;
+  var custo = Number(c.porcao) * custoBaseInsumo(c.insumo_id);
+  return t + ' · custo ' + brl(custo) + ' · lucro ' + brl(Number(c.preco || 0) - custo);
 }
 function atualizarUnidadePorcao() {
   var id = $('comp-insumo').value, ins = _insumoMonte(id), un = ins ? unidadeBaseInsumo(ins) : 'g';
   $('comp-porcao-un').textContent = un === 'un' ? 'unid.' : un;
   var p = parseFloat($('comp-porcao').value);
-  $('comp-custo-porcao').textContent = id && p > 0 ? 'Custo desta porção: ' + brl(p * custoBaseInsumo(id)) : (id ? 'Informe a porção para ver o custo.' : '');
+  var venda = parseFloat($('comp-preco').value) || 0, custo = p * custoBaseInsumo(id);
+  $('comp-custo-porcao').textContent = id && p > 0 ? 'Custo desta porção: ' + brl(custo) + ' · você cobra ' + brl(venda) + ' · lucro ' + brl(venda - custo) : (id ? 'Informe a porção para ver o custo.' : '');
 }
 function preencherCamposMonte(m) {
   $('monte-ativo').checked = !!m;
@@ -3676,14 +3678,11 @@ function lerCamposMonte(silencioso) {
 // mesma conta do Supabase (monte_preco), só para mostrar a simulação no painel
 function calcularPrecoMonte(m, comps) {
   if (!m || !(m.capacidade_g > 0)) return null;
-  var ocupa = 0, custoComp = 0, fixo = 0;
-  comps.forEach(function (c) {
-    ocupa += Number(c.ocupa_g != null ? c.ocupa_g : 100);
-    if (c.insumo_id && Number(c.porcao) > 0) custoComp += Number(c.porcao) * custoBaseInsumo(c.insumo_id); else fixo += Number(c.preco || 0);
-  });
+  var ocupa = 0, fixo = 0;
+  comps.forEach(function (c) { ocupa += Number(c.ocupa_g != null ? c.ocupa_g : 100); fixo += Number(c.preco || 0); });
   var acaiG = Math.max(0, m.capacidade_g - ocupa);
   var emb = (m.embalagem || []).reduce(function (s, e) { return s + Number(e.qtd || 1) * custoBaseInsumo(e.insumo_id); }, 0);
-  var custo = acaiG * custoBaseInsumo(m.acai_insumo_id) + custoComp + emb;
+  var custo = acaiG * custoBaseInsumo(m.acai_insumo_id) + emb; // açaí + embalagem; complemento cobra o preço definido
   var preco = (m.lucro_tipo === 'pct' ? custo * (1 + (m.lucro_valor || 0) / 100) : custo + (m.lucro_valor || 0)) + fixo;
   if (m.arredondar > 0) preco = Math.ceil(Math.round(preco / m.arredondar * 1e6) / 1e6) * m.arredondar;
   return { preco: Math.round(preco * 100) / 100, custo: custo, acaiG: acaiG, emb: emb };
@@ -3695,7 +3694,7 @@ function simularMonte() {
   var puro = calcularPrecoMonte(m, []);
   $('prod-preco').value = puro.preco.toFixed(2);
   var comps = listaGlobalComplementos.filter(function (c) { return c.ativo !== false; });
-  var linhas = ['<p><b>Copo puro</b> (' + Math.round(puro.acaiG) + ' g de açaí): custo ' + brl(puro.custo) + ' → <b class="text-[#411564]">' + brl(puro.preco) + '</b></p>'];
+  var linhas = ['<p><b>Copo puro</b> (' + Math.round(puro.acaiG) + ' g de açaí): custo do açaí + embalagem ' + brl(puro.custo) + ' → <b class="text-[#411564]">' + brl(puro.preco) + '</b></p>'];
   var n = Math.min(m.max_complementos || 0, comps.length);
   if (n > 0) {
     var ord = comps.map(function (c) { return { c: c, p: calcularPrecoMonte(m, [c]).preco }; }).sort(function (a, b) { return a.p - b.p; });
@@ -3703,8 +3702,7 @@ function simularMonte() {
     var a = calcularPrecoMonte(m, baratos), b = calcularPrecoMonte(m, caros);
     linhas.push('<p><b>Com ' + n + ' complemento' + (n > 1 ? 's' : '') + '</b> (' + Math.round(Math.min(a.acaiG, b.acaiG)) + '–' + Math.round(Math.max(a.acaiG, b.acaiG)) + ' g de açaí): de <b>' + brl(Math.min(a.preco, b.preco)) + '</b> a <b>' + brl(Math.max(a.preco, b.preco)) + '</b></p>');
   }
-  var semIng = comps.filter(function (c) { return !c.insumo_id; }).length;
-  if (semIng) linhas.push('<p class="text-amber-700">' + semIng + ' complemento(s) ainda sem ingrediente: neles entra o "preço adicional".</p>');
+  linhas.push('<p class="text-gray-500">Cada complemento soma o preço que você definiu nele e tira o espaço dele do açaí.</p>');
   box.innerHTML = linhas.join('');
 }
 
@@ -3714,7 +3712,7 @@ function abrirModalComplemento() {
   $('form-cad-comp').reset();
   $('comp-edit-id').value = '';
   $('titulo-modal-complemento').innerText = 'Novo Complemento';
-  preencherSelectInsumos($('comp-insumo'), '', 'Sem ingrediente (cobra o preço adicional)');
+  preencherSelectInsumos($('comp-insumo'), '', 'Nenhum');
   $('comp-ocupa').value = 100; atualizarUnidadePorcao();
   $('modal-form-complemento').classList.remove('hidden');
 }
@@ -3727,7 +3725,7 @@ function editarComplemento(idx) {
   $('comp-edit-id').value = String(c.id);
   $('comp-nome').value = c.nome || '';
   $('comp-preco').value = c.preco || '';
-  preencherSelectInsumos($('comp-insumo'), c.insumo_id || '', 'Sem ingrediente (cobra o preço adicional)');
+  preencherSelectInsumos($('comp-insumo'), c.insumo_id || '', 'Nenhum');
   $('comp-porcao').value = c.porcao != null ? c.porcao : '';
   $('comp-ocupa').value = c.ocupa_g != null ? c.ocupa_g : 100;
   atualizarUnidadePorcao();
