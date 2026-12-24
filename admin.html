@@ -551,7 +551,7 @@
                 </div>
                 <div>
                   <label class="block text-[11px] font-bold text-gray-700 mb-1">Unidade *</label>
-                  <select id="insumo-unidade" class="w-full bg-white border border-gray-300 rounded-xl p-2 text-xs outline-purple-600">
+                  <select id="insumo-unidade" onchange="mostrarCampoConteudo()" class="w-full bg-white border border-gray-300 rounded-xl p-2 text-xs outline-purple-600">
                     <option value="kg">Quilos (kg)</option><option value="g">Gramas (g)</option><option value="L">Litros (L)</option><option value="ml">Mililitros (ml)</option><option value="un">Unidade (un)</option>
                   </select>
                 </div>
@@ -559,6 +559,14 @@
                   <label class="block text-[11px] font-bold text-gray-700 mb-1">Valor Pago (R$) *</label>
                   <input type="number" step="0.01" id="insumo-preco" required placeholder="Ex: 50.00" class="w-full bg-white border border-gray-300 rounded-xl p-2 text-xs outline-purple-600">
                 </div>
+              </div>
+              <div id="box-insumo-conteudo" class="hidden">
+                <label for="insumo-conteudo" class="block text-[11px] font-bold text-gray-700 mb-1">Cada unidade tem</label>
+                <div class="flex gap-2">
+                  <input type="number" step="0.01" min="0" id="insumo-conteudo" placeholder="Ex: 395" class="flex-1 min-w-0 bg-white border border-gray-300 rounded-xl p-2 text-xs outline-purple-600">
+                  <select id="insumo-conteudo-tipo" aria-label="Medida de cada unidade" class="w-20 bg-white border border-gray-300 rounded-xl p-2 text-xs outline-purple-600"><option value="g">g</option><option value="ml">ml</option></select>
+                </div>
+                <p class="text-[10px] text-gray-500 mt-1">Para usar na ficha técnica em gramas. Ex.: 1 lata de leite condensado = 395 g. O estoque continua contado por unidade.</p>
               </div>
               <div class="flex gap-2">
                 <button type="submit" id="btn-salvar-insumo" class="flex-1 bg-[#411564] hover:bg-purple-900 text-white font-bold py-2.5 rounded-xl text-xs shadow transition cursor-pointer">+ Cadastrar Insumo</button>
@@ -646,6 +654,7 @@
                 </div>
                 <span id="res-cmv-pct" class="font-bold text-purple-200">CMV: 0,0%</span>
               </div>
+              <div id="ficha-aviso-cardapio" class="hidden text-[11.5px] text-purple-50 bg-purple-950/40 p-2.5 rounded-xl"></div>
               <p id="alerta-cmv" class="text-[11px] text-purple-100 bg-purple-950/40 p-2 rounded-xl text-center">Monte a composição acima e clique em Salvar Ficha Técnica.</p>
               <button type="button" id="btn-salvar-ficha-tecnica" onclick="salvarFichaTecnicaProduto()" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold py-3 rounded-xl shadow transition active:scale-95 text-xs cursor-pointer">
                 <i class="fa-solid fa-floppy-disk mr-1.5"></i> Salvar Ficha Técnica & Registrar Histórico
@@ -1703,17 +1712,19 @@
         <div class="border border-purple-200 rounded-xl p-3 space-y-2.5 bg-purple-50/40">
           <label class="flex items-center gap-2 text-xs font-extrabold text-[#411564] cursor-pointer"><input type="checkbox" id="monte-ativo" onchange="atualizarSecaoMonte()" class="w-4 h-4 accent-[#411564]"> "Monte o seu": preço calculado pelo custo</label>
           <div id="monte-campos" class="hidden space-y-2.5">
+            <label class="flex items-start gap-2 text-xs font-bold text-gray-800 cursor-pointer bg-white border border-purple-200 rounded-xl p-2.5"><input type="checkbox" id="monte-usar-ficha" onchange="atualizarSecaoMonte()" class="w-4 h-4 mt-0.5 accent-[#411564]"> <span>Cobrar pela <b>ficha técnica</b> deste produto <span class="text-emerald-700">(recomendado)</span><br><span class="font-normal text-[11px] text-gray-500">Ingredientes, embalagens, taxas e lucro vêm da ficha. Aqui você só define o limite de complementos.</span></span></label>
+            <div id="monte-resumo-ficha" class="hidden bg-white border border-purple-100 rounded-xl p-2.5 text-[11.5px] text-gray-700 space-y-1.5"></div>
             <div class="grid grid-cols-2 gap-2">
-              <div><label class="block text-xs font-bold text-gray-700 mb-1">Cabe no copo (g)</label><input type="number" min="1" step="1" id="monte-cap" oninput="simularMonte()" placeholder="500" class="w-full border border-gray-300 rounded-xl p-2.5 text-xs outline-purple-600 bg-white"></div>
+              <div class="so-manual"><label class="block text-xs font-bold text-gray-700 mb-1">Cabe no copo (g)</label><input type="number" min="1" step="1" id="monte-cap" oninput="simularMonte()" placeholder="500" class="w-full border border-gray-300 rounded-xl p-2.5 text-xs outline-purple-600 bg-white"></div>
               <div><label class="block text-xs font-bold text-gray-700 mb-1">Máx. complementos</label><input type="number" min="0" step="1" id="monte-max" oninput="simularMonte()" placeholder="3" class="w-full border border-gray-300 rounded-xl p-2.5 text-xs outline-purple-600 bg-white"></div>
             </div>
-            <div><label class="block text-xs font-bold text-gray-700 mb-1">Ingrediente do açaí</label><select id="monte-acai" onchange="simularMonte()" class="w-full border border-gray-300 rounded-xl p-2.5 text-xs outline-purple-600 bg-white"></select></div>
-            <div>
+            <div class="so-manual"><label class="block text-xs font-bold text-gray-700 mb-1">Ingrediente do açaí</label><select id="monte-acai" onchange="simularMonte()" class="w-full border border-gray-300 rounded-xl p-2.5 text-xs outline-purple-600 bg-white"></select></div>
+            <div class="so-manual">
               <label class="block text-xs font-bold text-gray-700 mb-1">Embalagem (entra no custo)</label>
               <div id="monte-emb" class="space-y-1.5"></div>
               <button type="button" onclick="adicionarLinhaEmbalagem()" class="mt-1.5 text-[11px] font-bold text-purple-700 cursor-pointer">+ Adicionar item da embalagem</button>
             </div>
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-2 gap-2 so-manual">
               <div><label class="block text-xs font-bold text-gray-700 mb-1">Lucro em</label><select id="monte-lucro-tipo" onchange="simularMonte()" class="w-full border border-gray-300 rounded-xl p-2.5 text-xs outline-purple-600 bg-white"><option value="reais">R$ (valor fixo)</option><option value="pct">% sobre o custo</option></select></div>
               <div><label class="block text-xs font-bold text-gray-700 mb-1">Lucro</label><input type="number" min="0" step="0.01" id="monte-lucro" oninput="simularMonte()" placeholder="5,00" class="w-full border border-gray-300 rounded-xl p-2.5 text-xs outline-purple-600 bg-white"></div>
             </div>
@@ -3457,8 +3468,12 @@ async function carregarStock() {
   var res = await Promise.all([
     sb.from(TABELA_CARDAPIO).select('*').order('categoria').order('nome'),
     sb.from(TABELA_COMPLEMENTOS).select('*').order('nome'),
-    sb.from('insumos_precificacao').select('id, nome, unidade, qtd_embalagem, preco_pago').order('nome')
+    sb.from('insumos_precificacao').select('*').order('nome'),
+    sb.from('fichas_tecnicas').select('*').order('id', { ascending: false }),
+    sb.from('ficha_tecnica_itens').select('*').order('id')
   ]);
+  fichasMonte = res[3] && !res[3].error ? res[3].data || [] : [];
+  itensFichaMonte = res[4] && !res[4].error ? res[4].data || [] : [];
   if (res[0].error) throw res[0].error;
   listaGlobalProdutos = res[0].data || [];
   listaGlobalComplementos = res[1].data || [];
@@ -3592,7 +3607,7 @@ async function salvarProduto(e) {
     var monte = lerCamposMonte();
     if (monte === false) return;
     dados.monte = monte;
-    if (monte) { var puro = calcularPrecoMonte(monte, []); if (puro) dados.preco = puro.preco; } // no cardápio aparece o preço do copo puro
+    if (monte) { var puro = monte.usar_ficha ? calcularPrecoMonteFicha(id, monte, []) : calcularPrecoMonte(monte, []); if (puro) dados.preco = puro.preco; } // no cardápio aparece o preço do copo puro
     if (!id) dados.ativo = true;
     var res = id ? await sb.from(TABELA_CARDAPIO).update(dados).eq('id', id) : await sb.from(TABELA_CARDAPIO).insert([dados]);
     if (res.error) { mostrarErro('Erro ao salvar produto', res.error); return; }
@@ -3635,6 +3650,7 @@ function atualizarUnidadePorcao() {
 }
 function preencherCamposMonte(m) {
   $('monte-ativo').checked = !!m;
+  $('monte-usar-ficha').checked = m ? !!m.usar_ficha : !!fichaMonteDoProduto(_idProdutoEditando());
   $('monte-cap').value = m ? m.capacidade_g : '';
   $('monte-max').value = m ? m.max_complementos : '';
   var acaiPadrao = m ? m.acai_insumo_id : ((listaInsumosMonte.find(function (i) { return /a[çc]a[ií]/i.test(i.nome); }) || {}).id || '');
@@ -3648,7 +3664,10 @@ function preencherCamposMonte(m) {
 }
 function atualizarSecaoMonte() {
   var on = $('monte-ativo').checked;
+  var pelaFicha = $('monte-usar-ficha').checked;
   $('monte-campos').classList.toggle('hidden', !on);
+  document.querySelectorAll('#monte-campos .so-manual').forEach(function (el) { el.classList.toggle('hidden', pelaFicha); });
+  $('monte-resumo-ficha').classList.toggle('hidden', !pelaFicha);
   $('prod-preco').readOnly = on;
   $('prod-preco').classList.toggle('bg-gray-100', on);
   if (on) simularMonte();
@@ -3665,7 +3684,7 @@ function adicionarLinhaEmbalagem(id, qtd) {
 }
 function lerCamposMonte(silencioso) {
   if (!$('monte-ativo').checked) return null;
-  var m = { capacidade_g: parseFloat($('monte-cap').value), max_complementos: parseInt($('monte-max').value, 10),
+  var m = { usar_ficha: $('monte-usar-ficha').checked, capacidade_g: parseFloat($('monte-cap').value), max_complementos: parseInt($('monte-max').value, 10),
     acai_insumo_id: Number($('monte-acai').value) || null, embalagem: [],
     lucro_tipo: $('monte-lucro-tipo').value, lucro_valor: parseFloat($('monte-lucro').value) || 0, arredondar: parseFloat($('monte-arred').value) || 0 };
   document.querySelectorAll('#monte-emb .linha-emb').forEach(function (l) {
@@ -3673,6 +3692,13 @@ function lerCamposMonte(silencioso) {
     if (id && q > 0) m.embalagem.push({ insumo_id: id, qtd: q });
   });
   if (silencioso) return m;
+  if (m.usar_ficha) {
+    if (!(m.max_complementos >= 0)) { toast('Informe o máximo de complementos.', 'aviso'); return false; }
+    var cf = calcularPrecoMonteFicha(_idProdutoEditando(), m, []);
+    if (!cf) { toast('Este produto ainda não tem ficha técnica com o açaí em gramas. Monte a ficha primeiro ou desmarque "Cobrar pela ficha técnica".', 'aviso'); return false; }
+    m.capacidade_g = cf.capacidade;
+    return m;
+  }
   if (!(m.capacidade_g > 0)) { toast('Informe quantos gramas cabem no copo.', 'aviso'); return false; }
   if (!(m.max_complementos >= 0)) { toast('Informe o máximo de complementos.', 'aviso'); return false; }
   if (!m.acai_insumo_id) { toast('Escolha o ingrediente do açaí.', 'aviso'); return false; }
@@ -3693,6 +3719,7 @@ function calcularPrecoMonte(m, comps) {
 function simularMonte() {
   var box = $('monte-simulacao'); if (!box || !$('monte-ativo').checked) return;
   var m = lerCamposMonte(true);
+  if (m.usar_ficha) { simularMonteFicha(m, box); return; }
   if (!(m.capacidade_g > 0) || !m.acai_insumo_id) { box.innerHTML = '<span class="text-gray-400">Preencha o tamanho e o açaí para ver a simulação.</span>'; return; }
   var puro = calcularPrecoMonte(m, []);
   $('prod-preco').value = puro.preco.toFixed(2);
@@ -3707,6 +3734,105 @@ function simularMonte() {
   }
   linhas.push('<p class="text-gray-500">Cada complemento soma o preço que você definiu nele e tira o espaço dele do açaí.</p>');
   box.innerHTML = linhas.join('');
+}
+
+
+function mostrarCampoConteudo() { var b = $('box-insumo-conteudo'); if (b) b.classList.toggle('hidden', $('insumo-unidade').value !== 'un'); }
+/* ---------------------------------------------------------------------
+ * Monte o seu pela FICHA TÉCNICA (mesma conta do banco: monte_preco)
+ * ------------------------------------------------------------------- */
+var fichasMonte = [], itensFichaMonte = [];
+function _idProdutoEditando() { var el = $('prod-edit-id'); return el ? el.value : ''; }
+function fichaMonteDoProduto(id) { return id ? fichasMonte.find(function (f) { return String(f.produto_id) === String(id); }) || null : null; }
+function calcularPrecoMonteFicha(prodId, m, comps) {
+  var f = fichaMonteDoProduto(prodId); if (!f) return null;
+  var itens = itensFichaMonte.filter(function (it) { return String(it.ficha_id) === String(f.id); });
+  var cands = itens.filter(function (it) { return (it.tipo_item || 'insumo') !== 'embalagem' && converterEntreUnidades(Number(it.quantidade_usada), it.unidade_usada, 'g') !== null; });
+  if (!cands.length) return null;
+  cands.sort(function (a, b) {
+    var pa = String(a.insumo_id) === String(m.acai_insumo_id || '') ? 1 : 0, pb = String(b.insumo_id) === String(m.acai_insumo_id || '') ? 1 : 0;
+    return (pb - pa) || (converterEntreUnidades(Number(b.quantidade_usada), b.unidade_usada, 'g') - converterEntreUnidades(Number(a.quantidade_usada), a.unidade_usada, 'g'));
+  });
+  var ai = cands[0], cap = converterEntreUnidades(Number(ai.quantidade_usada), ai.unidade_usada, 'g');
+  var outros = itens.filter(function (it) { return it !== ai; }).reduce(function (s, it) { return s + (custoItemFicha(it, listaInsumosMonte) || 0); }, 0);
+  var ocupa = 0, fixo = 0;
+  comps.forEach(function (c) { ocupa += Number(c.ocupa_g != null ? c.ocupa_g : 100); fixo += Number(c.preco || 0); });
+  var acaiG = Math.max(0, cap - ocupa);
+  var custoAcai = custoItemFicha({ insumo_id: ai.insumo_id, quantidade_usada: acaiG, unidade_usada: 'g' }, listaInsumosMonte) || 0;
+  var base = custoAcai + outros + Number(f.rateio_fixo || 0);
+  var lucro = Number(f.margem_desejada || 0), reais = f.margem_tipo === 'reais';
+  var pct = (Number(f.taxa_app || 0) + Number(f.impostos || 0) + (reais ? 0 : lucro)) / 100; if (pct >= 1) pct = 0.99;
+  var preco = (base + (reais ? lucro : 0)) / (1 - pct) + fixo;
+  if (m.arredondar > 0) preco = Math.ceil(Math.round(preco / m.arredondar * 1e6) / 1e6) * m.arredondar;
+  var ins = listaInsumosMonte.find(function (i) { return String(i.id) === String(ai.insumo_id); });
+  return { preco: Math.round(preco * 100) / 100, custo: base, acaiG: acaiG, capacidade: cap, ficha: f, nomeAcai: ins ? ins.nome : 'açaí', lucro: lucro, reais: reais, taxas: Number(f.taxa_app || 0) + Number(f.impostos || 0) };
+}
+function simularMonteFicha(m, box) {
+  var id = _idProdutoEditando(), res = $('monte-resumo-ficha');
+  var puro = id ? calcularPrecoMonteFicha(id, m, []) : null;
+  if (!puro) {
+    res.innerHTML = '<p class="text-amber-700 font-semibold">' + (id ? 'Este produto ainda não tem ficha técnica com o açaí em gramas.' : 'Salve o produto primeiro; depois monte a ficha técnica dele.') + '</p>' +
+      (id ? '<button type="button" onclick="irParaFichaDoProduto()" class="text-[11px] font-bold text-purple-700 cursor-pointer"><i class="fa-solid fa-file-invoice-dollar mr-1"></i>Montar a ficha técnica</button>' : '');
+    box.innerHTML = ''; return;
+  }
+  $('prod-preco').value = puro.preco.toFixed(2);
+  res.innerHTML = '<p><b>Da ficha técnica:</b> ' + Math.round(puro.capacidade) + ' g de ' + esc(puro.nomeAcai) + ' + embalagens · custo ' + brl(puro.custo) +
+    ' · lucro ' + (puro.reais ? brl(puro.lucro) : pctBR(puro.lucro)) + (puro.taxas ? ' · taxas/impostos ' + pctBR(puro.taxas) : '') + '</p>' +
+    '<button type="button" onclick="irParaFichaDoProduto()" class="text-[11px] font-bold text-purple-700 cursor-pointer"><i class="fa-solid fa-pen-to-square mr-1"></i>Alterar na ficha técnica</button>';
+  var comps = listaGlobalComplementos.filter(function (c) { return c.ativo !== false; });
+  var linhas = ['<p><b>Copo puro</b> (' + Math.round(puro.acaiG) + ' g de açaí): <b class="text-[#411564]">' + brl(puro.preco) + '</b></p>'];
+  var n = Math.min(m.max_complementos || 0, comps.length);
+  if (n > 0) {
+    var ord = comps.slice().sort(function (a, b) { return Number(a.preco || 0) - Number(b.preco || 0); });
+    var a = calcularPrecoMonteFicha(id, m, ord.slice(0, n)), b = calcularPrecoMonteFicha(id, m, ord.slice(-n));
+    linhas.push('<p><b>Com ' + n + ' complemento' + (n > 1 ? 's' : '') + '</b> (' + Math.round(Math.min(a.acaiG, b.acaiG)) + '–' + Math.round(Math.max(a.acaiG, b.acaiG)) + ' g de açaí): de <b>' + brl(Math.min(a.preco, b.preco)) + '</b> a <b>' + brl(Math.max(a.preco, b.preco)) + '</b></p>');
+  }
+  linhas.push('<p class="text-gray-500">Cada complemento soma o preço que você definiu nele e tira o espaço dele do açaí.</p>');
+  box.innerHTML = linhas.join('');
+}
+function irParaFichaDoProduto() {
+  var id = _idProdutoEditando(); if (!id) return;
+  fecharModalProduto();
+  abrirFichaDoProduto(id);
+}
+
+/* ---- Ficha técnica: o que ela faz no cardápio ---- */
+function atualizarAvisoFichaCardapio(r) {
+  var box = $('ficha-aviso-cardapio'); if (!box) return;
+  var p = r.produto;
+  if (!p || !produtoFichaSelecionado) { box.innerHTML = ''; box.classList.add('hidden'); return; }
+  var salva = !!fichaDoProduto(p.id) && !receitaAlterada;
+  var h = '';
+  if (p.monte) {
+    if (p.monte.usar_ficha) h = '<p><b>Copo "Monte o seu":</b> o site cobra por esta ficha. O açaí diminui conforme os complementos e cada complemento soma o preço dele. Hoje o copo puro sai a <b>' + brl(p.preco) + '</b>.</p>';
+    else h = '<p><b>Copo "Monte o seu":</b> o site ainda cobra pela configuração antiga do Editar produto (copo puro <b>' + brl(p.preco) + '</b>).</p>' +
+      (salva ? '<button type="button" onclick="cobrarPelaFicha(' + Number(p.id) + ')" class="mt-1.5 bg-white text-[#411564] font-extrabold px-3 py-2 rounded-xl text-[11px] cursor-pointer">Passar a cobrar por esta ficha</button>' : '<p class="text-purple-200">Salve a ficha para poder usar ela no preço.</p>');
+  } else if (r.precoSugerido !== null && Math.abs(r.precoSugerido - r.precoAtual) >= 0.01) {
+    h = '<p>Preço no cardápio: <b>' + brl(r.precoAtual) + '</b> · sugerido por esta ficha: <b>' + brl(r.precoSugerido) + '</b></p>' +
+      (salva ? '<button type="button" onclick="usarPrecoSugerido(' + Number(p.id) + ')" class="mt-1.5 bg-white text-[#411564] font-extrabold px-3 py-2 rounded-xl text-[11px] cursor-pointer">Usar o preço sugerido no cardápio</button>' : '<p class="text-purple-200">Salve a ficha para poder aplicar o preço.</p>');
+  }
+  box.innerHTML = h; box.classList.toggle('hidden', !h);
+}
+async function usarPrecoSugerido(id) {
+  var r = calcularResultadoFicha(); if (r.precoSugerido === null) return;
+  var v = arred(r.precoSugerido);
+  if (!confirm('Mudar o preço de "' + r.produto.nome + '" no cardápio de ' + brl(r.precoAtual) + ' para ' + brl(v) + '?')) return;
+  var res = await initClient().from(TABELA_CARDAPIO).update({ preco: v }).eq('id', id);
+  if (res.error) { mostrarErro('Erro ao mudar o preço', res.error); return; }
+  toast('✓ Preço do cardápio atualizado para ' + brl(v) + '.', 'ok');
+  await carregarModuloPrecificacao();
+}
+async function cobrarPelaFicha(id) {
+  var sb = initClient();
+  var p = baseCustos.produtos.find(function (x) { return String(x.id) === String(id); });
+  if (!p || !p.monte) return;
+  var monte = Object.assign({}, p.monte, { usar_ficha: true });
+  var up = await sb.from(TABELA_CARDAPIO).update({ monte: monte }).eq('id', id);
+  if (up.error) { mostrarErro('Erro ao salvar', up.error); return; }
+  var pr = await sb.rpc('monte_preco', { p_prod: Number(id), p_comps: [] });
+  if (!pr.error && pr.data && pr.data.preco != null) await sb.from(TABELA_CARDAPIO).update({ preco: pr.data.preco }).eq('id', id);
+  toast('✓ Agora o site cobra este copo pela ficha técnica' + (pr.data && pr.data.preco != null ? ' (copo puro ' + brl(pr.data.preco) + ')' : '') + '.', 'ok');
+  await carregarModuloPrecificacao();
 }
 
 var _complementoEditando = null;
@@ -4015,10 +4141,20 @@ function custoUnitarioTexto(ins) {
   return brl(porUn) + '/' + ins.unidade;
 }
 
+// igual à função qtd_no_insumo do banco
+function qtdNoInsumo(qtd, de, ins) {
+  if (!ins) return null;
+  var v = converterEntreUnidades(Number(qtd), de, ins.unidade);
+  if (v !== null) return v;
+  var c = Number(ins.conteudo_un || 0); if (!(c > 0)) return null;
+  if (ins.unidade === 'un') { v = converterEntreUnidades(Number(qtd), de, ins.conteudo_tipo || 'g'); return v === null ? null : v / c; }
+  if (de === 'un') return converterEntreUnidades(Number(qtd) * c, ins.conteudo_tipo || 'g', ins.unidade);
+  return null;
+}
 function custoItemFicha(item, insumos) {
   var ins = insumos.find(function (x) { return String(x.id) === String(item.insumo_id); });
   if (!ins || !(Number(ins.qtd_embalagem) > 0)) return null;
-  var qtdNaUnidadeDoInsumo = converterEntreUnidades(Number(item.quantidade_usada || 0), item.unidade_usada, ins.unidade);
+  var qtdNaUnidadeDoInsumo = qtdNoInsumo(Number(item.quantidade_usada || 0), item.unidade_usada, ins);
   if (qtdNaUnidadeDoInsumo === null) return null;
   return qtdNaUnidadeDoInsumo / Number(ins.qtd_embalagem) * Number(ins.preco_pago || 0);
 }
@@ -4038,7 +4174,7 @@ async function carregarBaseCustos() {
   var sb = initClient();
   var res = await Promise.all([
     sb.from('insumos_precificacao').select('*').order('nome'),
-    sb.from(TABELA_CARDAPIO).select('id, nome, preco, categoria, ativo').order('nome'),
+    sb.from(TABELA_CARDAPIO).select('id, nome, preco, categoria, ativo, monte').order('nome'),
     sb.from('fichas_tecnicas').select('*').order('id', { ascending: false }),
     sb.from('ficha_tecnica_itens').select('*').order('id')
   ]);
@@ -4092,7 +4228,7 @@ function renderizarListaInsumos() {
   if (!listaInsumos.length) { c.innerHTML = '<p class="text-xs text-gray-400 text-center py-4">Nenhum insumo cadastrado ainda.</p>'; return; }
   c.innerHTML = listaInsumos.map(function (ins) {
     return '<div class="p-2.5 rounded-xl border border-gray-100 bg-gray-50/70 flex items-center justify-between text-xs gap-2"><div class="min-w-0"><p class="font-bold text-gray-800 truncate">' + esc(ins.nome) + '</p>' +
-      '<p class="text-[11px] text-gray-500">Emb: ' + numBR(ins.qtd_embalagem, 3).replace(/,?0+$/, '') + ' ' + esc(ins.unidade) + ' — ' + brl(ins.preco_pago) + ' <span class="text-purple-700 font-semibold">(' + custoUnitarioTexto(ins) + ')</span></p></div>' +
+      '<p class="text-[11px] text-gray-500">Emb: ' + numBR(ins.qtd_embalagem, 3).replace(/,?0+$/, '') + ' ' + esc(ins.unidade) + ' — ' + brl(ins.preco_pago) + ' <span class="text-purple-700 font-semibold">(' + custoUnitarioTexto(ins) + ')</span>' + (ins.unidade === 'un' && Number(ins.conteudo_un) > 0 ? ' <span class="text-gray-500">· 1 un = ' + numBR(ins.conteudo_un, 2).replace(/,?0+$/, '') + ' ' + esc(ins.conteudo_tipo || 'g') + '</span>' : '') + '</p></div>' +
       '<div class="flex-shrink-0 flex"><button type="button" title="Editar" onclick="editarInsumo(' + Number(ins.id) + ')" class="text-gray-400 hover:text-purple-700 p-1.5 cursor-pointer"><i class="fa-solid fa-pen-to-square"></i></button>' +
       '<button type="button" title="Excluir" onclick="excluirInsumo(' + Number(ins.id) + ')" class="text-gray-400 hover:text-red-600 p-1.5 cursor-pointer"><i class="fa-solid fa-trash"></i></button></div></div>';
   }).join('');
@@ -4106,6 +4242,9 @@ function editarInsumo(id) {
   $('insumo-qtd').value = ins.qtd_embalagem;
   $('insumo-unidade').value = ins.unidade;
   $('insumo-preco').value = ins.preco_pago;
+  $('insumo-conteudo').value = ins.conteudo_un || '';
+  $('insumo-conteudo-tipo').value = ins.conteudo_tipo === 'ml' ? 'ml' : 'g';
+  mostrarCampoConteudo();
   $('btn-salvar-insumo').innerText = 'Salvar Alterações';
   $('btn-cancelar-edicao-insumo').classList.remove('hidden');
   $('insumo-nome').focus();
@@ -4114,6 +4253,7 @@ function editarInsumo(id) {
 function cancelarEdicaoInsumo() {
   $('form-insumo').reset();
   $('insumo-edit-id').value = '';
+  mostrarCampoConteudo();
   $('btn-salvar-insumo').innerText = '+ Cadastrar Insumo';
   $('btn-cancelar-edicao-insumo').classList.add('hidden');
 }
@@ -4127,6 +4267,9 @@ async function salvarInsumo(e) {
   if (!(preco >= 0)) { toast('Informe o valor pago.', 'aviso'); return; }
   var unidade = $('insumo-unidade').value;
   var dados = { nome: $('insumo-nome').value.trim(), qtd_embalagem: qtd, unidade: unidade, preco_pago: arred(preco), updated_at: new Date().toISOString() };
+  var cont = parseFloat($('insumo-conteudo').value);
+  dados.conteudo_un = unidade === 'un' && cont > 0 ? cont : null;
+  dados.conteudo_tipo = dados.conteudo_un ? $('insumo-conteudo-tipo').value : null;
 
   if (id) {
     var antigo = listaInsumos.find(function (x) { return String(x.id) === String(id); });
@@ -4186,6 +4329,7 @@ function atualizarUnidadesCompativeisReceita() {
   var un = ins ? unidadesCompativeis(ins.unidade) : ['g'];
   // para receitas, a unidade menor (g / ml) é a mais prática
   if (un[0] === 'kg') un = ['g', 'kg']; else if (un[0] === 'L') un = ['ml', 'L'];
+  if (ins && ins.unidade === 'un' && Number(ins.conteudo_un) > 0) un = ins.conteudo_tipo === 'ml' ? ['ml', 'L', 'un'] : ['g', 'kg', 'un'];
   $('calc-unidade-usada').innerHTML = un.map(function (u) { return '<option value="' + u + '">' + u + '</option>'; }).join('');
   if (ins) $('calc-tipo-item').value = /copo|tampa|colher|canudo|sacola|embal|pote|guardanapo|saco/i.test(ins.nome) ? 'embalagem' : 'insumo';
 }
@@ -4345,6 +4489,7 @@ function recalcularPrecoVenda() {
     alerta.className = base + 'text-emerald-950 bg-emerald-300';
     alerta.innerText = '✓ CMV dentro do limite (' + pctBR(r.cmvPct) + ' ≤ ' + limite + '%).';
   }
+  atualizarAvisoFichaCardapio(r);
 }
 
 async function salvarFichaTecnicaProduto() {
