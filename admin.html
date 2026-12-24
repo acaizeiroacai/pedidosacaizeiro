@@ -6768,7 +6768,7 @@ window.COR_SELETOR = "#411564";
     preencherSelectPreparo(); recalcularPreparo();
     $('form-preparo').scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
-  window.cancelarPreparo = function () { compPendente = null; abrirPreparo(null); };
+  window.cancelarPreparo = function () { abrirPreparo(null); };
   window.salvarPreparo = async function (e) {
     e.preventDefault();
     var nome = $('preparo-nome').value.trim(), rend = parseFloat($('preparo-rend').value);
@@ -6782,21 +6782,11 @@ window.COR_SELETOR = "#411564";
       var r = await sb.rpc('salvar_preparo', { p_id: id ? Number(id) : null, p_dados: { nome: nome, unidade: $('preparo-un').value, rendimento: rend, conteudo_un: parseFloat($('preparo-cont').value) || null }, p_itens: preparoItens });
       if (r.error) { mostrarErro('Erro ao salvar o preparo', r.error); return; }
       var novoId = r.data;
-      var ligou = '';
-      if (compPendente != null) {
-        var lr = await sb.from(TABELA_COMPLEMENTOS).update({ insumo_id: Number(novoId) }).eq('id', compPendente.id);
-        if (!lr.error) ligou = compPendente.id;
-      }
-      toast('✓ Preparo "' + nome + '" salvo.' + (ligou !== '' ? ' Ligado ao complemento ' + compPendente.nome + ': defina a porção dele.' : ''), 'ok');
-      var cp = compPendente; compPendente = null;
+      var cp = compPendente;
+      toast('✓ Preparo "' + nome + '" salvo.', 'ok');
       preparoItens = []; $('preparo-edit-id').value = '';
-      await carregarStock();
-      abrirPreparo(null);
-      if (cp && ligou !== '') {
-        mudarSubProdutos('complementos');
-        var idx = listaGlobalComplementos.findIndex(function (c) { return String(c.id) === String(cp.id); });
-        if (idx >= 0) editarComplemento(idx);
-      }
+      if (cp) { abrirPreparo(null); await ligarComplemento(cp, novoId); }
+      else { await carregarStock(); abrirPreparo(null); }
     } finally { setBotaoCarregando(btn, false); }
   };
   window.produzirPreparo = async function (id) {
@@ -6818,9 +6808,82 @@ window.COR_SELETOR = "#411564";
     abrirPreparo(null);
     $('preparo-nome').value = nome;
     compPendente = cid ? { id: cid, nome: nome } : null;
+    desenharBannerComp();
     toast(cid ? 'Monte a receita do preparo. Ao salvar, ele já fica ligado ao complemento.' : 'Monte a receita do preparo. Depois ligue ele ao complemento.', 'ok');
     $('preparo-rend').focus();
   };
+
+  /* ---------- complemento comprado pronto -> insumo (Usar na receita) ---------- */
+  function normal(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
+  async function ligarComplemento(cp, insumoId) {
+    var sb = initClient();
+    var lr = await sb.from(TABELA_COMPLEMENTOS).update({ insumo_id: Number(insumoId) }).eq('id', cp.id);
+    compPendente = null; desenharBannerComp();
+    if (lr.error) { mostrarErro('Não foi possível ligar ao complemento', lr.error); return; }
+    await carregarStock();
+    var ins = listaInsumos.find(function (i) { return String(i.id) === String(insumoId); });
+    toast('✓ "' + cp.nome + '" ligado a ' + (ins ? '"' + ins.nome + '"' : 'o insumo') + '. Já dá para usar na receita. Agora defina a porção do complemento.', 'ok');
+    mudarSubProdutos('complementos');
+    var idx = listaGlobalComplementos.findIndex(function (c) { return String(c.id) === String(cp.id); });
+    if (idx >= 0) editarComplemento(idx);
+  }
+  window.ligarComplementoPendente = function (insumoId) { if (compPendente) ligarComplemento(compPendente, insumoId); };
+  window.cancelarComplementoPendente = function () { compPendente = null; desenharBannerComp(); };
+  function desenharBannerComp() {
+    var b = $('banner-comp-pendente');
+    if (!b) {
+      var alvo = $('abas-tipo-insumo'); if (!alvo) return;
+      b = document.createElement('div'); b.id = 'banner-comp-pendente';
+      alvo.parentNode.insertBefore(b, alvo);
+    }
+    if (!compPendente) { b.className = 'hidden'; b.innerHTML = ''; return; }
+    var GEN = ['creme', 'leite', 'calda', 'pote', 'com', 'sem', 'para', 'tipo', 'kg', 'grande', 'pequeno', 'mini'];
+    var n = normal(compPendente.nome), palavras = n.split(' ').filter(function (w) { return w.length > 2 && GEN.indexOf(w) < 0; });
+    var parecidos = listaInsumos.filter(function (i) {
+      var m = normal(i.nome); if (tipoDe(i) === 'embalagem') return false;
+      return m === n || m.indexOf(n) >= 0 || n.indexOf(m) >= 0 || palavras.some(function (w) { return m.split(' ').indexOf(w) >= 0; });
+    }).slice(0, 6);
+    b.className = 'bg-amber-50 border border-amber-300 rounded-xl p-3 text-xs space-y-2';
+    b.innerHTML = '<div class="flex items-start justify-between gap-2"><p class="text-amber-900"><b>Ligando o complemento "' + esc(compPendente.nome) + '".</b> Cadastre abaixo com o que você pagou na embalagem' + (parecidos.length ? ', ou use um que já existe:' : '.') + '</p>' +
+      '<button type="button" onclick="cancelarComplementoPendente()" class="text-amber-800 font-bold cursor-pointer flex-shrink-0">Cancelar</button></div>' +
+      (parecidos.length ? '<div class="flex flex-wrap gap-1.5">' + parecidos.map(function (i) {
+        return '<button type="button" onclick="ligarComplementoPendente(' + Number(i.id) + ')" class="bg-white border border-amber-300 hover:bg-amber-100 rounded-lg px-2.5 py-1.5 font-bold text-amber-900 cursor-pointer">Usar "' + esc(i.nome) + '" <span class="font-normal text-gray-500">(' + (tipoDe(i) === 'preparo' ? 'preparo' : esc(numBR(i.qtd_embalagem, 3).replace(/,?0+$/, '')) + ' ' + esc(i.unidade) + ' = ' + brl(i.preco_pago)) + ')</span></button>';
+      }).join('') + '</div>' : '');
+  }
+  window.usarComplementoNaReceita = function (idx) {
+    var c = listaGlobalComplementos[idx]; if (!c) return;
+    compPendente = { id: c.id, nome: c.nome };
+    mudarSubProdutos('insumos');
+    if ($('insumo-edit-id').value) cancelarEdicaoInsumo();
+    mudarTipoLista('insumo');
+    $('insumo-nome').value = c.nome;
+    desenharBannerComp();
+    $('banner-comp-pendente').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(function () { $('insumo-qtd').focus(); }, 300);
+  };
+  var _si = window.salvarInsumo;
+  window.salvarInsumo = async function (e) {
+    var cp = compPendente, novo = !$('insumo-edit-id').value, nome = $('insumo-nome').value.trim();
+    await _si(e);
+    if (!cp || !novo) return;
+    var r = await initClient().from('insumos_precificacao').select('id').eq('nome', nome).order('id', { ascending: false }).limit(1);
+    var linha = r.data && r.data[0];
+    if (linha && linha.id) await ligarComplemento(cp, linha.id);
+  };
+  function marcarComplementos() {
+    var box = $('lista-complementos-stock'); if (!box) return;
+    var linhas = box.children;
+    listaGlobalComplementos.forEach(function (c, idx) {
+      var row = linhas[idx]; if (!row || row.dataset.marcado) return;
+      row.dataset.marcado = '1';
+      var info = row.firstElementChild; if (!info) return;
+      var ins = c.insumo_id && insPorId(c.insumo_id);
+      var p = document.createElement('p'); p.className = 'text-[11px] mt-0.5';
+      p.innerHTML = ins ? '<span class="text-emerald-700 font-semibold">● custo ligado: ' + esc(ins.nome) + '</span> <button type="button" onclick="editarComplemento(' + idx + ')" class="text-gray-500 underline cursor-pointer ml-1">trocar</button>'
+        : '<span class="text-amber-700 font-semibold">○ sem custo</span> <button type="button" onclick="usarComplementoNaReceita(' + idx + ')" class="ml-1 bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold px-2 py-1 rounded-lg cursor-pointer">Usar na receita</button>';
+      info.appendChild(p);
+    });
+  }
 
   /* ---------- receita do produto: abas por tipo e ordem ---------- */
   function desenharAbasReceita() {
@@ -6881,7 +6944,7 @@ window.COR_SELETOR = "#411564";
     return b;
   };
   var _cs = window.carregarStock;
-  window.carregarStock = async function () { await _cs(); montar(); renderizarListaInsumos(); desenharAbasReceita(); };
+  window.carregarStock = async function () { await _cs(); montar(); renderizarListaInsumos(); desenharAbasReceita(); marcarComplementos(); desenharBannerComp(); };
   montar();
 })();
 
