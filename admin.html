@@ -6273,6 +6273,8 @@ window.COR_SELETOR = "#411564";
     if (!p) return;
     editorAberto = false;
     editarProduto(p.id);
+    acaiTabela = {}; assinaturaTabela = '';
+    if (p.monte && Array.isArray(p.monte.acai_por_qtd)) p.monte.acai_por_qtd.forEach(function (v, k) { if (k > 0 && typeof v === 'number') acaiTabela[k] = v; });
     $('ficha-select-produto').value = String(p.id);
     carregarFichaTecnicaProduto(true);
     var f = fichaDoProduto(p.id);
@@ -6291,6 +6293,7 @@ window.COR_SELETOR = "#411564";
     if (!confirmarDescartar()) return;
     mudarSubProdutos('produtos');
     editorAberto = false;
+    acaiTabela = {}; assinaturaTabela = '';
     abrirModalProduto();
     garantirOpcaoNovo();
     $('ficha-select-produto').value = 'novo';
@@ -6330,7 +6333,37 @@ window.COR_SELETOR = "#411564";
     m.usar_ficha = true;
     m.max_complementos = parseInt($('monte-max').value, 10);
     if (!(m.max_complementos >= 0)) m.max_complementos = 0;
+    var t = [null];
+    for (var k = 1; k <= m.max_complementos; k++) { var v = acaiTabela[k]; t.push(typeof v === 'number' && v >= 0 ? v : null); }
+    if (t.some(function (v) { return v !== null; })) m.acai_por_qtd = t; else delete m.acai_por_qtd;
     return m;
+  }
+  var acaiTabela = {}, assinaturaTabela = '';
+  window.mudarAcaiTabela = function (k, el) {
+    var v = parseFloat(String(el.value).replace(',', '.'));
+    if (el.value === '' || !(v >= 0)) delete acaiTabela[k]; else acaiTabela[k] = v;
+    editorSujo = true; recalcularPrecoVenda();
+  };
+  function desenharTabelaAcai(puro, max) {
+    var box = $('monte-acai-tabela');
+    if (!box) {
+      var sim = $('monte-simulacao'); if (!sim) return;
+      box = document.createElement('div'); box.id = 'monte-acai-tabela';
+      sim.parentNode.insertBefore(box, sim);
+    }
+    if (!puro || !(max > 0)) { box.innerHTML = ''; assinaturaTabela = ''; return; }
+    var sig = puro.capacidade + '|' + max;
+    if (sig === assinaturaTabela) return;
+    assinaturaTabela = sig;
+    var h = '<p class="text-[11px] font-extrabold text-[#411564] uppercase tracking-wider mb-1">Açaí no copo conforme os complementos</p><div class="grid grid-cols-2 sm:grid-cols-4 gap-2">' +
+      '<div class="bg-purple-50 border border-purple-100 rounded-xl p-2"><p class="text-[10.5px] font-bold text-gray-600">Puro</p><p class="text-sm font-black text-[#411564]">' + Math.round(puro.capacidade) + ' g</p><p class="text-[10px] text-gray-500">da receita</p></div>';
+    for (var k = 1; k <= max; k++) {
+      var sug = Math.max(0, Math.round(puro.capacidade - 100 * k)), v = acaiTabela[k];
+      h += '<label class="bg-white border border-gray-200 rounded-xl p-2 block"><span class="block text-[10.5px] font-bold text-gray-600">' + k + ' complemento' + (k > 1 ? 's' : '') + '</span>' +
+        '<span class="flex items-center gap-1"><input type="number" min="0" step="10" inputmode="numeric" value="' + (typeof v === 'number' ? v : '') + '" placeholder="' + sug + '" oninput="mudarAcaiTabela(' + k + ', this)" class="w-full min-w-0 border border-gray-300 rounded-lg px-2 py-1 text-sm font-black"><span class="text-xs text-gray-500">g</span></span></label>';
+    }
+    h += '</div><p class="text-[10.5px] text-gray-500 mt-1">Em branco = tira 100 g por complemento. Isso vale para o estoque; o preço não muda.</p>';
+    box.innerHTML = h;
   }
   function precoDeVendaEditor(sugerido) {
     if (manualEfetivo()) return parseFloat($('prod-preco').value) || 0;
@@ -6375,13 +6408,16 @@ window.COR_SELETOR = "#411564";
     var outros = itens.filter(function (it) { return it !== ai; }).reduce(function (s, it) { return s + (custoItemFicha(it, ins0) || 0); }, 0);
     var ocupa = 0, fixo = 0;
     (comps || []).forEach(function (c) { ocupa += Number(c.ocupa_g != null ? c.ocupa_g : 100); fixo += Number(c.preco || 0); });
-    var acaiG = Math.max(0, cap - ocupa);
-    var custoAcai = custoItemFicha({ insumo_id: ai.insumo_id, quantidade_usada: acaiG, unidade_usada: 'g' }, ins0) || 0;
-    var base = custoAcai + outros + Number(f.rateio_fixo || 0);
+    var nComp = (comps || []).length, tab = Array.isArray(m.acai_por_qtd) ? m.acai_por_qtd[nComp] : null;
+    var acaiG = Math.min(cap, Math.max(0, typeof tab === 'number' && tab >= 0 ? tab : cap - ocupa));
+    // preço: copo puro (açaí cheio) arredondado + preço exato de cada complemento
+    var basePuro = (custoItemFicha({ insumo_id: ai.insumo_id, quantidade_usada: cap, unidade_usada: 'g' }, ins0) || 0) + outros + Number(f.rateio_fixo || 0);
+    var base = (custoItemFicha({ insumo_id: ai.insumo_id, quantidade_usada: acaiG, unidade_usada: 'g' }, ins0) || 0) + outros + Number(f.rateio_fixo || 0);
     var lucro = Number(f.margem_desejada || 0), reais = f.margem_tipo === 'reais';
     var pct = (Number(f.taxa_app || 0) + Number(f.impostos || 0) + (reais ? 0 : lucro)) / 100; if (pct >= 1) pct = 0.99;
-    var preco = (base + (reais ? lucro : 0)) / (1 - pct) + fixo;
+    var preco = (basePuro + (reais ? lucro : 0)) / (1 - pct);
     if (m.arredondar > 0) preco = Math.ceil(Math.round(preco / m.arredondar * 1e6) / 1e6) * m.arredondar;
+    preco += fixo;
     var ins = ins0.find(function (i) { return String(i.id) === String(ai.insumo_id); });
     return { preco: Math.round(preco * 100) / 100, custo: base, acaiG: acaiG, capacidade: cap, ficha: f, nomeAcai: ins ? ins.nome : 'açaí', lucro: lucro, reais: reais, taxas: Number(f.taxa_app || 0) + Number(f.impostos || 0) };
   };
@@ -6391,6 +6427,7 @@ window.COR_SELETOR = "#411564";
     $('monte-resumo-ficha').classList.add('hidden');
     if (!monteLigado()) { box.innerHTML = ''; return; }
     var m = monteDoEditor(), puro = calcularPrecoMonteFicha('__editor__', m, []);
+    desenharTabelaAcai(puro, m.max_complementos);
     if (!puro) { box.innerHTML = '<p class="text-amber-700 font-semibold">Coloque na receita (parte 2) o açaí em gramas, por exemplo 500 g de açaí. É dele que os complementos tiram espaço.</p>'; return; }
     var comps = listaGlobalComplementos.filter(function (c) { return c.ativo !== false; });
     var linhas = ['<p><b>Copo puro</b> (' + Math.round(puro.acaiG) + ' g de ' + esc(puro.nomeAcai) + '): <b class="text-[#411564]">' + brl(puro.preco) + '</b></p>'];
@@ -6399,6 +6436,7 @@ window.COR_SELETOR = "#411564";
       var ord = comps.slice().sort(function (a, b) { return Number(a.preco || 0) - Number(b.preco || 0); });
       var a = calcularPrecoMonteFicha('__editor__', m, ord.slice(0, n)), b = calcularPrecoMonteFicha('__editor__', m, ord.slice(-n));
       linhas.push('<p><b>Com ' + n + ' complemento' + (n > 1 ? 's' : '') + '</b> (' + Math.round(Math.min(a.acaiG, b.acaiG)) + ' g de açaí): de <b>' + brl(Math.min(a.preco, b.preco)) + '</b> a <b>' + brl(Math.max(a.preco, b.preco)) + '</b></p>');
+      linhas.push('<p class="text-[11px] text-gray-500">O cliente paga o copo puro + o preço exato de cada complemento.</p>');
     } else if (!(m.max_complementos > 0)) linhas.push('<p class="text-amber-700">Informe o máximo de complementos.</p>');
     box.innerHTML = linhas.join('');
   }
@@ -6590,6 +6628,73 @@ window.COR_SELETOR = "#411564";
     }).join('');
   }
 
+  /* ---------- tolerância de preço de compra ---------- */
+  function tolerancia() { var v = parseFloat(localStorage.getItem('acaizeiro_tolerancia_compra')); return v >= 0 && v <= 300 ? v : 20; }
+  window.aoCarregarConfig = function () { var i = $('cfg-tolerancia-compra'); if (i) i.value = tolerancia(); };
+  window.mudarTolerancia = function (el) {
+    var v = parseFloat(el.value); if (!(v >= 0 && v <= 300)) { el.value = tolerancia(); return; }
+    salvarConfigAdmin('tolerancia_compra', v); renderizarListaInsumos();
+  };
+  function linhaCompra(ins) {
+    var c = (baseCustos.ultimaCompra || {})[ins.id]; if (!c || c.variacao_pct == null || tipoDe(ins) === 'preparo') return '';
+    var v = Number(c.variacao_pct), tol = tolerancia(), d = String(c.data || '').split('-').reverse().slice(0, 2).join('/');
+    var marca = c.marca ? ' · ' + esc(c.marca) : '';
+    var ref = Number(ins.qtd_embalagem) > 0 ? Number(ins.preco_pago) / Number(ins.qtd_embalagem) : 0;
+    var atual = Number(c.custo_unit || 0);
+    if (ref > 0 && Math.abs(atual / ref - 1) * 100 < 0.5) return '<p class="text-[10.5px] text-gray-400">Última compra ' + d + marca + ': no custo.</p>';
+    if (v > tol) return '<div class="mt-1 flex flex-wrap items-center gap-1.5 text-[10.5px]"><span class="font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded px-1.5 py-0.5">⚠ Última compra ' + d + marca + ': ' + numBR(v, 0) + '% acima do custo</span>' +
+      '<button type="button" onclick="atualizarCustoPelaCompra(' + Number(ins.id) + ')" class="font-bold text-white bg-rose-600 hover:bg-rose-700 rounded px-2 py-0.5 cursor-pointer">Atualizar custo</button></div>';
+    if (v < -tol) return '<div class="mt-1 flex flex-wrap items-center gap-1.5 text-[10.5px]"><span class="font-bold text-emerald-700">↓ Última compra ' + d + marca + ': ' + numBR(-v, 0) + '% abaixo do custo</span>' +
+      '<button type="button" onclick="atualizarCustoPelaCompra(' + Number(ins.id) + ')" class="font-bold text-emerald-800 border border-emerald-300 rounded px-2 py-0.5 cursor-pointer">Usar este custo</button></div>';
+    return '<p class="text-[10.5px] text-gray-500">Última compra ' + d + marca + ': ' + (v >= 0 ? '+' : '') + numBR(v, 0) + '% · dentro da faixa, custo mantido.</p>';
+  }
+  window.atualizarCustoPelaCompra = async function (id) {
+    var ins = listaInsumos.find(function (x) { return x.id === id; }), c = (baseCustos.ultimaCompra || {})[id];
+    if (!ins || !c || !(Number(c.custo_unit) > 0)) return;
+    var q = Number(ins.qtd_embalagem) > 0 ? Number(ins.qtd_embalagem) : 1;
+    var novo = arred(Number(c.custo_unit) * q, 2);
+    if (!confirm('Atualizar o custo de "' + ins.nome + '"?\n\nDe ' + brl(ins.preco_pago) + ' para ' + brl(novo) + ' (' + numBR(q, 3).replace(/,?0+$/, '') + ' ' + ins.unidade + ').\nAs receitas e preços sugeridos que usam este item serão recalculados.')) return;
+    var r = await initClient().from('insumos_precificacao').update({ preco_pago: novo, qtd_embalagem: q, updated_at: new Date().toISOString() }).eq('id', id);
+    if (r.error) { mostrarErro('Erro ao atualizar o custo', r.error); return; }
+    toast('✓ Custo de ' + ins.nome + ' atualizado para ' + brl(novo) + '. Confira o preço dos produtos que usam ele.', 'ok');
+    carregarStock();
+  };
+
+  /* ---------- juntar itens repetidos ---------- */
+  window.abrirJuntar = function () {
+    var box = $('painel-juntar'); if (!box) return;
+    if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
+    var l = listaInsumos.filter(function (i) { return tipoDe(i) === tipoListaAtivo && tipoDe(i) !== 'preparo'; });
+    box.innerHTML = '<p class="text-xs font-extrabold text-[#411564]">Juntar itens repetidos</p>' +
+      '<p class="text-[11px] text-gray-600">Marque os itens que são <b>o mesmo produto</b> (ex.: duas marcas de leite condensado). Escolha qual fica e o nome final. Compras, estoque, receitas e complementos passam para ele.</p>' +
+      '<div class="space-y-1 max-h-64 overflow-y-auto">' + l.map(function (i) {
+        return '<div class="flex items-center gap-2 text-xs bg-white border border-gray-200 rounded-lg px-2 py-1.5"><input type="checkbox" class="juntar-chk w-4 h-4 accent-[#411564]" value="' + Number(i.id) + '" id="jc-' + i.id + '" onchange="atualizarJuntar()"><label for="jc-' + i.id + '" class="flex-1 font-semibold">' + esc(i.nome) + ' <span class="text-gray-400 font-normal">(' + esc(i.unidade) + ')</span></label>' +
+          '<label class="text-[10.5px] text-gray-500 flex items-center gap-1"><input type="radio" name="juntar-destino" value="' + Number(i.id) + '" onchange="atualizarJuntar()"> fica este</label></div>';
+      }).join('') + '</div>' +
+      '<div><label for="juntar-nome" class="block text-[11px] font-bold text-gray-700 mb-1">Nome final (sem marca)</label><input id="juntar-nome" oninput="this.dataset.mexido=1" class="w-full border border-gray-300 rounded-xl p-2 text-xs" placeholder="Ex.: Leite condensado"></div>' +
+      '<div class="flex gap-2"><button type="button" id="btn-juntar" onclick="confirmarJuntar()" class="flex-1 bg-[#411564] text-white font-bold py-2.5 rounded-xl text-xs cursor-pointer disabled:opacity-40" disabled>Juntar</button><button type="button" onclick="abrirJuntar()" class="bg-gray-100 text-gray-700 font-bold px-3 rounded-xl text-xs cursor-pointer">Fechar</button></div>';
+    box.classList.remove('hidden');
+  };
+  window.atualizarJuntar = function () {
+    var marc = Array.prototype.map.call(document.querySelectorAll('.juntar-chk:checked'), function (c) { return Number(c.value); });
+    var dest = document.querySelector('input[name="juntar-destino"]:checked');
+    if (dest && marc.indexOf(Number(dest.value)) < 0) { var c = $('jc-' + dest.value); if (c) { c.checked = true; marc.push(Number(dest.value)); } }
+    if (!dest && marc.length) { var r0 = document.querySelector('input[name="juntar-destino"][value="' + marc[0] + '"]'); if (r0) { r0.checked = true; dest = r0; } }
+    var n = $('juntar-nome'); if (dest && !n.dataset.mexido) { var i = listaInsumos.find(function (x) { return String(x.id) === dest.value; }); if (i) n.value = i.nome; }
+    $('btn-juntar').disabled = marc.length < 2 || !dest;
+  };
+  window.confirmarJuntar = async function () {
+    var marc = Array.prototype.map.call(document.querySelectorAll('.juntar-chk:checked'), function (c) { return Number(c.value); });
+    var dest = Number(document.querySelector('input[name="juntar-destino"]:checked').value), nome = $('juntar-nome').value.trim();
+    var nomes = marc.map(function (id) { var i = listaInsumos.find(function (x) { return x.id === id; }); return i ? i.nome : id; });
+    if (!confirm('Juntar ' + nomes.join(' + ') + ' em "' + (nome || nomes[0]) + '"?\n\nIsso não pode ser desfeito. O custo que fica é o do item escolhido.')) return;
+    var r = await initClient().rpc('juntar_insumos', { p_destino: dest, p_origens: marc.filter(function (x) { return x !== dest; }), p_nome: nome || null });
+    if (r.error) { mostrarErro('Não foi possível juntar', r.error); return; }
+    toast('✓ Itens juntados em "' + (nome || nomes[0]) + '".', 'ok');
+    $('painel-juntar').classList.add('hidden');
+    carregarStock();
+  };
+
   /* ---------- montar a aba Insumos & Embalagens ---------- */
   function montar() {
     var form = $('form-insumo');
@@ -6604,6 +6709,13 @@ window.COR_SELETOR = "#411564";
     var dica = document.createElement('p');
     dica.id = 'dica-tipo-insumo'; dica.className = 'text-[11px] text-gray-500 -mt-1';
     card.insertBefore(dica, form);
+    var ferr = document.createElement('div');
+    ferr.className = 'flex flex-wrap items-center justify-between gap-2 text-[11px]';
+    ferr.innerHTML = '<label class="flex items-center gap-1.5 font-bold text-gray-600">Avisar quando a compra passar de <input type="number" id="cfg-tolerancia-compra" min="0" max="300" step="1" value="' + tolerancia() + '" onchange="mudarTolerancia(this)" class="w-14 border border-purple-200 bg-purple-50/50 rounded-lg px-1.5 py-1 text-xs font-black text-center text-[#411564]">% do custo</label>' +
+      '<button type="button" onclick="abrirJuntar()" class="font-bold text-[#411564] border border-purple-200 hover:bg-purple-50 rounded-lg px-2.5 py-1.5 cursor-pointer"><i class="fa-solid fa-object-group mr-1"></i>Juntar itens repetidos</button>';
+    card.insertBefore(ferr, form);
+    var pj = document.createElement('div'); pj.id = 'painel-juntar'; pj.className = 'hidden space-y-2 bg-purple-50/60 border border-purple-200 rounded-xl p-3';
+    card.insertBefore(pj, form);
     form.insertAdjacentHTML('afterbegin', '<input type="hidden" id="insumo-tipo" value="embalagem">');
 
     var fp = document.createElement('form');
@@ -6667,6 +6779,7 @@ window.COR_SELETOR = "#411564";
       t === 'insumo' ? 'O que você compra pronto para fazer os açaís (creme de açaí, leite condensado, frutas, granola...).' :
       'O que você mesmo faz com outros ingredientes (ex.: Creme de Morango). Tem receita e custo de produção.';
     renderizarListaInsumos();
+    var pj = $('painel-juntar'); if (pj) pj.classList.add('hidden');
   };
 
   window.renderizarListaInsumos = function () {
@@ -6684,10 +6797,10 @@ window.COR_SELETOR = "#411564";
         var nIt = (baseCustos.preparoItens || []).filter(function (it) { return String(it.preparo_id) === String(ins.id); }).length;
         info = 'Rende ' + numBR(q, 2).replace(/,?0+$/, '') + ' ' + esc(ins.unidade) + ' · custo ' + brl(ins.preco_pago) + (por100 !== null ? ' <span class="text-purple-700 font-semibold">(' + brl(por100) + ' / 100 ' + ((ins.unidade === 'L' || ins.unidade === 'ml') ? 'ml' : 'g') + ')</span>' : '') + ' · ' + nIt + ' ingred. · estoque ' + numBR(ins.estoque_atual || 0, 2).replace(/,?0+$/, '') + ' ' + esc(ins.unidade);
       } else {
-        info = 'Emb: ' + numBR(ins.qtd_embalagem, 3).replace(/,?0+$/, '') + ' ' + esc(ins.unidade) + ' — ' + brl(ins.preco_pago) + ' <span class="text-purple-700 font-semibold">(' + custoUnitarioTexto(ins) + ')</span>' + (ins.unidade === 'un' && Number(ins.conteudo_un) > 0 ? ' <span class="text-gray-500">· 1 un = ' + numBR(ins.conteudo_un, 2).replace(/,?0+$/, '') + ' ' + esc(ins.conteudo_tipo || 'g') + '</span>' : '');
+        info = 'Custo: ' + numBR(ins.qtd_embalagem, 3).replace(/,?0+$/, '') + ' ' + esc(ins.unidade) + ' — ' + brl(ins.preco_pago) + ' <span class="text-purple-700 font-semibold">(' + custoUnitarioTexto(ins) + ')</span>' + (ins.unidade === 'un' && Number(ins.conteudo_un) > 0 ? ' <span class="text-gray-500">· 1 un = ' + numBR(ins.conteudo_un, 2).replace(/,?0+$/, '') + ' ' + esc(ins.conteudo_tipo || 'g') + '</span>' : '');
       }
       var prep = tipoDe(ins) === 'preparo';
-      return '<div class="p-2.5 rounded-xl border ' + (prep ? 'border-amber-100 bg-amber-50/50' : 'border-gray-100 bg-gray-50/70') + ' flex items-center justify-between text-xs gap-2"><div class="min-w-0"><p class="font-bold text-gray-800 truncate">' + esc(ins.nome) + '</p><p class="text-[11px] text-gray-500">' + info + '</p></div>' +
+      return '<div class="p-2.5 rounded-xl border ' + (prep ? 'border-amber-100 bg-amber-50/50' : 'border-gray-100 bg-gray-50/70') + ' flex items-center justify-between text-xs gap-2"><div class="min-w-0"><p class="font-bold text-gray-800 truncate">' + esc(ins.nome) + '</p><p class="text-[11px] text-gray-500">' + info + '</p>' + linhaCompra(ins) + '</div>' +
         '<div class="flex-shrink-0 flex items-center">' + (prep ? '<button type="button" onclick="produzirPreparo(' + Number(ins.id) + ')" class="mr-1 px-2 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-[10.5px] cursor-pointer">Produzi um lote</button>' : '') +
         '<button type="button" title="Editar" aria-label="Editar" onclick="editarInsumo(' + Number(ins.id) + ')" class="text-gray-400 hover:text-purple-700 p-1.5 cursor-pointer"><i class="fa-solid fa-pen-to-square"></i></button>' +
         '<button type="button" title="Excluir" aria-label="Excluir" onclick="excluirInsumo(' + Number(ins.id) + ')" class="text-gray-400 hover:text-red-600 p-1.5 cursor-pointer"><i class="fa-solid fa-trash"></i></button></div></div>';
@@ -6941,8 +7054,15 @@ window.COR_SELETOR = "#411564";
   var _cbc = window.carregarBaseCustos;
   window.carregarBaseCustos = async function () {
     var b = await _cbc();
-    var r = await initClient().from('preparo_itens').select('*').order('id');
-    b.preparoItens = r.error ? [] : r.data || [];
+    var sb = initClient();
+    var rr = await Promise.all([
+      sb.from('preparo_itens').select('*').order('id'),
+      sb.from('compras').select('id, data, insumo_id, quantidade, unidade, valor, marca, custo_unit, custo_ref, variacao_pct, estoque_qtd').not('insumo_id', 'is', null).order('data', { ascending: false }).order('id', { ascending: false }).limit(800)
+    ]);
+    b.preparoItens = rr[0].error ? [] : rr[0].data || [];
+    var ult = {};
+    (rr[1].error ? [] : rr[1].data || []).forEach(function (c) { if (!ult[c.insumo_id]) ult[c.insumo_id] = c; });
+    b.ultimaCompra = ult;
     return b;
   };
   var _cs = window.carregarStock;
@@ -6953,10 +7073,11 @@ window.COR_SELETOR = "#411564";
 /* Configurações do painel que valem para todos os aparelhos (tabela config_admin).
    O resto do painel continua lendo do localStorage; aqui só sincronizamos. */
 (function () {
-  var CHAVES = { limite_cmv: 'acaizeiro_limite_cmv', padrao_preco: 'acaizeiro_padrao_preco' };
+  var CHAVES = { limite_cmv: 'acaizeiro_limite_cmv', padrao_preco: 'acaizeiro_padrao_preco', tolerancia_compra: 'acaizeiro_tolerancia_compra' };
+  var NUM = { limite_cmv: 1, tolerancia_compra: 1 };
   var carregado = false;
-  function lerLocal(k) { try { var v = localStorage.getItem(CHAVES[k]); return v == null ? null : (k === 'limite_cmv' ? parseFloat(v) : JSON.parse(v)); } catch (e) { return null; } }
-  function gravarLocal(k, v) { try { localStorage.setItem(CHAVES[k], k === 'limite_cmv' ? String(v) : JSON.stringify(v)); } catch (e) {} }
+  function lerLocal(k) { try { var v = localStorage.getItem(CHAVES[k]); return v == null ? null : (NUM[k] ? parseFloat(v) : JSON.parse(v)); } catch (e) { return null; } }
+  function gravarLocal(k, v) { try { localStorage.setItem(CHAVES[k], NUM[k] ? String(v) : JSON.stringify(v)); } catch (e) {} }
   window.salvarConfigAdmin = async function (chave, valor) {
     gravarLocal(chave, valor);
     try {
@@ -6975,6 +7096,7 @@ window.COR_SELETOR = "#411564";
         else if (!carregado) { var loc = lerLocal(k); if (loc != null && loc === loc) salvarConfigAdmin(k, loc); }
       });
       carregado = true;
+      if (typeof window.aoCarregarConfig === 'function') window.aoCarregarConfig();
       var inp = $('cfg-alerta-cmv-global'); if (inp && typeof obterLimiteCmv === 'function') inp.value = obterLimiteCmv();
     } catch (e) {}
   }

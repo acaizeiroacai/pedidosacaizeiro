@@ -173,7 +173,9 @@
         <label for="n-item">O que você comprou</label>
         <div class="busca"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6b6e76" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="n-item" class="campo" required maxlength="80" placeholder="Ex.: Carne moída" oninput="sugerirItens()" onfocus="sugerirItens()"></div>
         <div id="n-sug"></div>
+        <div id="n-item-status" class="aviso-un" hidden></div>
       </div>
+      <div><label for="n-marca">Marca <span style="font-weight:400;color:#8a8d94">(opcional)</span></label><input id="n-marca" class="campo" maxlength="60" placeholder="Ex.: Mococa" style="font-size:14px"></div>
       <div class="duas">
         <div><label for="n-qtd">Quantidade</label><input id="n-qtd" class="campo num" inputmode="decimal" required placeholder="0" oninput="calcularSai()"></div>
         <div><label for="n-valor">Valor pago (total)</label><input id="n-valor" class="campo num" inputmode="decimal" required placeholder="R$ 0,00" oninput="calcularSai()"></div>
@@ -340,7 +342,7 @@ async function carregarMes() {
 async function carregarHistorico() {
   var r = await Promise.all([
     sb.from('compras').select('id, data, item_nome, insumo_id, categoria, quantidade, unidade, valor, fornecedor').order('data', { ascending: false }).order('id', { ascending: false }).limit(1500),
-    sb.from('insumos_precificacao').select('id, nome, unidade, conteudo_un').order('nome')
+    sb.from('insumos_precificacao').select('id, nome, unidade, conteudo_un, tipo, qtd_embalagem, preco_pago').order('nome')
   ]);
   E.historico = r[0].data || []; E.insumos = r[1].data || [];
   var forn = {}; E.historico.forEach(function (c) { if (c.fornecedor) forn[c.fornecedor] = 1; });
@@ -473,7 +475,7 @@ async function apagarCompra(id) {
 
 /* ---------------- anotar compra */
 function abrirNova() {
-  E.nova = { un: 'un', cat: 'Insumos', pag: 'Pix', insumo: null };
+  E.nova = { un: 'un', cat: 'Insumos', pag: 'Pix', insumo: null, novoItem: false };
   E.foto = null; E.editando = null;
   $('n-titulo').textContent = 'Anotar compra'; $('n-salvar').textContent = 'Salvar compra';
   $('f-compra').reset(); $('n-data').value = dataLocal(new Date()); $('n-estoque').checked = true;
@@ -501,6 +503,13 @@ function desenharChips() {
   $('n-peso-tipo').innerHTML = ['g', 'ml'].map(function (t) { return '<button type="button" class="chip' + (n.pesoTipo === t ? ' on' : '') + '" onclick="E.nova.pesoTipo=\'' + t + '\';desenharChips()">' + t + '</button>'; }).join('');
   var av = $('n-aviso-un');
   av.hidden = !ins; if (ins) av.textContent = 'No estoque, "' + ins.nome + '" é contado em ' + ins.unidade + '.';
+  var st = $('n-item-status'), lista = n.cat === 'Insumos' || n.cat === 'Embalagens';
+  st.hidden = !lista || !$('n-item').value.trim();
+  if (!st.hidden) {
+    if (ins) { st.style.color = '#1d7a4a'; st.textContent = '✓ Item da lista do painel: ' + ins.nome; }
+    else if (n.novoItem) { st.style.color = '#a1520f'; st.textContent = '+ Será cadastrado como item novo na lista do painel (' + (n.cat === 'Embalagens' ? 'embalagem' : 'insumo') + ').'; }
+    else { st.style.color = '#b42318'; st.textContent = 'Escolha um item da lista abaixo, ou toque em "+ Criar como item novo".'; }
+  }
 }
 // editar: abre o mesmo formulário já preenchido
 async function abrirEditar(id) {
@@ -516,15 +525,18 @@ async function abrirEditar(id) {
   $('n-data').value = c.data; $('n-forn').value = c.fornecedor || ''; $('n-obs').value = c.observacao || '';
   $('n-estoque').checked = Number(c.estoque_qtd) > 0 || !(c.categoria === 'Insumos' || c.categoria === 'Embalagens');
   E.nova.cat = c.categoria; E.nova.pag = c.forma_pagamento || 'Pix';
-  E.nova.insumo = E.insumos.find(function (i) { return chave(i.nome) === chave(c.item_nome); }) || null;
+  E.nova.insumo = (c.insumo_id && E.insumos.find(function (i) { return Number(i.id) === Number(c.insumo_id); })) || E.insumos.find(function (i) { return chave(i.nome) === chave(c.item_nome); }) || null;
+  $('n-marca').value = c.marca || '';
   E.nova.un = c.unidade;
   if (c.foto_url) $('n-foto-txt').textContent = '✓ Tem foto da nota (toque para trocar)';
   $('n-sug').innerHTML = ''; desenharChips(); calcularSai();
 }
-function escolher(campo, v) { E.nova[campo] = v; desenharChips(); calcularSai(); }
+function escolher(campo, v) { E.nova[campo] = v; if (campo === 'cat') { E.nova.novoItem = false; sugerirItens(); $('n-sug').innerHTML = ''; } desenharChips(); calcularSai(); }
 function sugerirItens() {
   var q = chave($('n-item').value), box = $('n-sug');
   E.nova.insumo = E.insumos.find(function (i) { return chave(i.nome) === q; }) || null;
+  if (E.nova.insumo) E.nova.novoItem = false;
+  if (E.nova.cat === 'Insumos' || E.nova.cat === 'Embalagens') { sugerirDaLista(q, box); return; }
   if (E.nova.insumo && grupo(E.nova.un) !== grupo(E.nova.insumo.unidade) && !(grupo(E.nova.insumo.unidade) === 'un' && (E.nova.un === 'pacote' || E.nova.un === 'caixa'))) E.nova.un = E.nova.insumo.unidade;
   desenharChips();
   if (q.length < 1) { box.innerHTML = ''; return; }
@@ -537,10 +549,24 @@ function sugerirItens() {
     return '<button type="button" onclick="usarItem(\'' + esc(i.nome).replace(/'/g, '&#39;') + '\')"><span>' + esc(i.nome) + '</span><small>' + (i.ult ? 'última: ' + precoLegivel(i.ult) : 'do estoque') + '</small></button>';
   }).join('') + (!existe ? '<button type="button" onclick="$(\'n-sug\').innerHTML=\'\';$(\'n-qtd\').focus()" style="color:var(--oe)">+ Criar "' + esc($('n-item').value.trim()) + '" como item novo</button>' : '') + '</div>' : '';
 }
+function sugerirDaLista(q, box) {
+  if (E.nova.insumo && grupo(E.nova.un) !== grupo(E.nova.insumo.unidade) && !(grupo(E.nova.insumo.unidade) === 'un' && (E.nova.un === 'pacote' || E.nova.un === 'caixa'))) E.nova.un = E.nova.insumo.unidade;
+  desenharChips();
+  if (E.nova.insumo || E.nova.novoItem) { box.innerHTML = ''; return; }
+  var tipo = E.nova.cat === 'Embalagens' ? 'embalagem' : 'insumo';
+  var l = E.insumos.filter(function (i) { return (i.tipo || 'insumo') === tipo && (!q || chave(i.nome).indexOf(q) !== -1 || q.split(' ').some(function (w) { return w.length > 2 && chave(i.nome).indexOf(w) !== -1; })); }).slice(0, 8);
+  var txt = $('n-item').value.trim();
+  box.innerHTML = '<div class="sug">' + l.map(function (i) {
+    var ult = comprasDoItem(i.nome)[0];
+    return '<button type="button" onclick="usarItem(\'' + esc(i.nome).replace(/'/g, '&#39;') + '\')"><span>' + esc(i.nome) + '</span><small>' + (ult ? 'última: ' + precoLegivel(ult) : 'da lista') + '</small></button>';
+  }).join('') + (txt ? '<button type="button" onclick="marcarItemNovo()" style="color:var(--oe)">+ Criar "' + esc(txt) + '" como item novo</button>' : '') + '</div>';
+}
+function marcarItemNovo() { E.nova.novoItem = true; $('n-sug').innerHTML = ''; desenharChips(); $('n-qtd').focus(); }
 function usarItem(nome) {
   $('n-item').value = nome; $('n-sug').innerHTML = '';
   var ult = comprasDoItem(nome)[0];
   if (ult) { E.nova.cat = CATEGORIAS.indexOf(ult.categoria) !== -1 ? ult.categoria : E.nova.cat; E.nova.un = ult.unidade; if (ult.fornecedor && !$('n-forn').value) $('n-forn').value = ult.fornecedor; }
+  E.nova.novoItem = false;
   sugerirItens(); $('n-sug').innerHTML = '';
   $('n-qtd').focus();
 }
@@ -579,9 +605,13 @@ async function salvarCompra(e) {
   if (!nome) return toast('Diga o que você comprou.');
   if (!(f.q > 0)) return toast((E.nova.un === 'pacote' || E.nova.un === 'caixa') ? 'Informe a quantidade e quantas unidades vêm em cada ' + E.nova.un + '.' : 'Informe a quantidade.');
   if (!(valor >= 0)) return toast('Informe o valor pago.');
+  var lista = E.nova.cat === 'Insumos' || E.nova.cat === 'Embalagens';
+  if (lista && !E.nova.insumo && !E.nova.novoItem) { sugerirItens(); return toast('Escolha o item da lista do painel, ou toque em "+ Criar como item novo".', 4500); }
   var obs = [f.obs, $('n-obs').value.trim()].filter(Boolean).join(' · ');
-  var dados = { item_nome: nome, quantidade: f.q, unidade: f.u, valor: valor, data: $('n-data').value, categoria: E.nova.cat,
+  var dados = { v2: 1, item_nome: nome, marca: $('n-marca').value.trim(), quantidade: f.q, unidade: f.u, valor: valor, data: $('n-data').value, categoria: E.nova.cat,
     fornecedor: $('n-forn').value.trim(), forma_pagamento: E.nova.pag, observacao: obs, somar_estoque: $('n-estoque').checked };
+  if (lista && E.nova.insumo) dados.insumo_id = Number(E.nova.insumo.id);
+  if (lista && !E.nova.insumo && E.nova.novoItem) { dados.novo_item = true; dados.tipo = E.nova.cat === 'Embalagens' ? 'embalagem' : 'insumo'; }
   var peso = lerNumero($('n-peso-v').value);
   if (!$('n-peso').hidden && peso > 0) { dados.conteudo_un = peso; dados.conteudo_tipo = E.nova.pesoTipo === 'ml' ? 'ml' : 'g'; }
   var btn = $('n-salvar'); E.salvando = true; btn.disabled = true; btn.textContent = 'Salvando...';
@@ -599,16 +629,24 @@ async function salvarCompra(e) {
     if (r.error) {
       if (ed) { toast(/fetch|network|Failed/i.test(r.error.message || '') ? 'Sem conexão. Tente de novo.' : 'Não foi possível salvar: ' + r.error.message, 5000); return; }
       if (/fetch|network|Failed/i.test(r.error.message || '')) { guardarNaFila(dados); return; }
-      toast(/Unidade|Quantidade|Valor|Informe|Data/.test(r.error.message) ? r.error.message : 'Não foi possível salvar: ' + r.error.message, 5000); return;
+      var em = String(r.error.message || '').replace(/^ESCOLHA_ITEM:\s*/, '');
+      toast(/Unidade|Quantidade|Valor|Informe|Data|escolha o item|não encontrado/i.test(em) ? em : 'Não foi possível salvar: ' + em, 5000); return;
     }
     if (ed) {
       if (dados.foto_url && ed.foto_url && ed.foto_url !== dados.foto_url) { var mf = ed.foto_url.match(/\/fotos-produtos\/([^?#]+)/); if (mf) sb.storage.from('fotos-produtos').remove([decodeURIComponent(mf[1])]); }
       E.editando = null; toast('✓ Compra alterada'); history.back(); carregarTudo(); return;
     }
-    var ant = comprasDoItem(nome).find(function (c) { return grupo(c.unidade) === grupo(f.u); });
-    var msg = '✓ Compra salva';
-    if (ant) { var a = base(ant), b = base({ quantidade: f.q, unidade: f.u, valor: valor }); if (a > 0 && Math.abs(b / a - 1) >= 0.03) msg += ' · ' + (b > a ? 'subiu ' : 'baixou ') + num(Math.abs(b / a - 1) * 100, 0) + '% desde a última'; }
-    toast(msg, 3500);
+    var res = r.data || {}, msg = '✓ Compra salva', tempo = 3500;
+    if (res.variacao_pct != null) {
+      var v = Number(res.variacao_pct), tol = Number(res.tolerancia || 20);
+      if (v > tol) { msg += ' · ⚠ ' + num(v, 0) + '% acima do custo do painel. Confira em Insumos.'; tempo = 7000; }
+      else if (v < -tol) { msg += ' · ' + num(-v, 0) + '% abaixo do custo do painel. Ótimo!'; tempo = 5000; }
+      else if (Math.abs(v) >= 1) msg += ' · ' + (v > 0 ? '+' : '') + num(v, 0) + '% do custo, dentro da faixa';
+    } else {
+      var ant = comprasDoItem(nome).find(function (c) { return grupo(c.unidade) === grupo(f.u); });
+      if (ant) { var a = base(ant), b = base({ quantidade: f.q, unidade: f.u, valor: valor }); if (a > 0 && Math.abs(b / a - 1) >= 0.03) msg += ' · ' + (b > a ? 'subiu ' : 'baixou ') + num(Math.abs(b / a - 1) * 100, 0) + '% desde a última'; }
+    }
+    toast(msg, tempo);
     history.back(); carregarTudo();
   } finally { E.salvando = false; btn.disabled = false; btn.textContent = E.editando ? 'Salvar alterações' : 'Salvar compra'; }
 }
