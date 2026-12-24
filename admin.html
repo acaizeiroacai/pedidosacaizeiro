@@ -4292,7 +4292,7 @@ async function salvarInsumo(e) {
   if (!(qtd > 0)) { toast('A quantidade do pacote deve ser maior que zero.', 'aviso'); return; }
   if (!(preco >= 0)) { toast('Informe o valor pago.', 'aviso'); return; }
   var unidade = $('insumo-unidade').value;
-  var dados = { nome: $('insumo-nome').value.trim(), qtd_embalagem: qtd, unidade: unidade, preco_pago: arred(preco), updated_at: new Date().toISOString() };
+  var dados = { nome: $('insumo-nome').value.trim(), qtd_embalagem: qtd, unidade: unidade, preco_pago: arred(preco), updated_at: new Date().toISOString() , tipo: ($('insumo-tipo') && $('insumo-tipo').value === 'embalagem') ? 'embalagem' : 'insumo' };
   var cont = parseFloat($('insumo-conteudo').value);
   dados.conteudo_un = unidade === 'un' && cont > 0 ? cont : null;
   dados.conteudo_tipo = dados.conteudo_un ? $('insumo-conteudo-tipo').value : null;
@@ -6549,6 +6549,340 @@ window.COR_SELETOR = "#411564";
     _ma(aba);
   };
   montarTelaProdutos();
+})();
+
+</script>
+<script>
+/* =====================================================================
+ * EMBALAGENS / INSUMOS / PREPAROS
+ * - cada insumo tem um tipo; listas e escolhas separadas por tipo
+ * - preparo = algo que a loja faz (ex.: Creme de Morango), com receita
+ *   própria e custo de produção (salvar_preparo / produzir_preparo no banco)
+ * ===================================================================== */
+(function () {
+  var TIPOS = [
+    { k: 'embalagem', nome: 'Embalagens', um: 'embalagem', icone: 'fa-box' },
+    { k: 'insumo', nome: 'Insumos', um: 'insumo', icone: 'fa-seedling' },
+    { k: 'preparo', nome: 'Preparos', um: 'preparo', icone: 'fa-blender' }
+  ];
+  var ORDEM = { embalagem: 0, insumo: 1, preparo: 2 };
+  var REGEX_EMB = /copo|tampa|colher|canudo|sacola|embal|pote|guardanapo|saco|bag|porta/i;
+  var tipoListaAtivo = 'embalagem', tipoReceitaAtivo = 'embalagem';
+  var preparoItens = [], compPendente = null;
+
+  function tipoDe(ins) { return ins && ins.tipo ? ins.tipo : (ins && REGEX_EMB.test(ins.nome || '') ? 'embalagem' : 'insumo'); }
+  window.tipoDoInsumo = tipoDe;
+  function insPorId(id) { return listaInsumos.find(function (x) { return String(x.id) === String(id); }) || listaInsumosMonte.find(function (x) { return String(x.id) === String(id); }); }
+  function unidadesReceita(ins) {
+    var un = ins ? unidadesCompativeis(ins.unidade) : ['g'];
+    if (un[0] === 'kg') un = ['g', 'kg']; else if (un[0] === 'L') un = ['ml', 'L'];
+    if (ins && ins.unidade === 'un') un = Number(ins.conteudo_un) > 0 ? (ins.conteudo_tipo === 'ml' ? ['ml', 'L', 'un'] : ['g', 'kg', 'un']) : ['un', 'g', 'ml'];
+    return un;
+  }
+  function abas(id, ativo, fn, contagem) {
+    return TIPOS.map(function (t) {
+      var on = t.k === ativo;
+      return '<button type="button" onclick="' + fn + '(\'' + t.k + '\')" aria-pressed="' + on + '" class="px-3 py-2 rounded-xl text-[11.5px] font-extrabold cursor-pointer transition min-h-[38px] ' +
+        (on ? 'bg-[#411564] text-white shadow-sm' : 'bg-white text-gray-600 border border-gray-200 hover:bg-purple-50') + '"><i class="fa-solid ' + t.icone + ' mr-1"></i>' + t.nome +
+        (contagem ? ' <span class="ml-0.5 opacity-70">' + (contagem[t.k] || 0) + '</span>' : '') + '</button>';
+    }).join('');
+  }
+
+  /* ---------- montar a aba Insumos & Embalagens ---------- */
+  function montar() {
+    var form = $('form-insumo');
+    if (!form || form.dataset.tipos) return;
+    form.dataset.tipos = '1';
+    var card = form.parentNode;
+    var titulo = card.querySelector('h3');
+    if (titulo) titulo.innerHTML = '<i class="fa-solid fa-boxes-stacked"></i> Embalagens, Insumos e Preparos';
+    var bar = document.createElement('div');
+    bar.id = 'abas-tipo-insumo'; bar.className = 'flex flex-wrap gap-1.5';
+    card.insertBefore(bar, form);
+    var dica = document.createElement('p');
+    dica.id = 'dica-tipo-insumo'; dica.className = 'text-[11px] text-gray-500 -mt-1';
+    card.insertBefore(dica, form);
+    form.insertAdjacentHTML('afterbegin', '<input type="hidden" id="insumo-tipo" value="embalagem">');
+
+    var fp = document.createElement('form');
+    fp.id = 'form-preparo';
+    fp.className = 'hidden space-y-2.5 bg-amber-50/60 p-3.5 rounded-xl border border-amber-200';
+    fp.setAttribute('onsubmit', 'salvarPreparo(event)');
+    fp.innerHTML =
+      '<input type="hidden" id="preparo-edit-id">' +
+      '<div><label for="preparo-nome" class="block text-[11px] font-bold text-gray-700 mb-1">Nome do preparo *</label><input type="text" id="preparo-nome" required maxlength="80" placeholder="Ex: Creme de Morango" class="w-full bg-white border border-gray-300 rounded-xl p-2 text-xs outline-purple-600"></div>' +
+      '<div class="grid grid-cols-3 gap-2 items-end"><div class="col-span-2"><label for="preparo-rend" class="block text-[11px] font-bold text-gray-700 mb-1">Uma receita rende *</label><input type="number" step="0.01" min="0" id="preparo-rend" required placeholder="Ex: 1000" oninput="recalcularPreparo()" class="w-full bg-white border border-gray-300 rounded-xl p-2 text-xs outline-purple-600"></div>' +
+      '<div><label for="preparo-un" class="sr-only">Unidade do rendimento</label><select id="preparo-un" onchange="recalcularPreparo()" class="w-full bg-white border border-gray-300 rounded-xl p-2 text-xs"><option value="g">g</option><option value="kg">kg</option><option value="ml">ml</option><option value="L">L</option><option value="un">un</option></select></div></div>' +
+      '<div id="preparo-box-cont" class="hidden"><label for="preparo-cont" class="block text-[11px] font-bold text-gray-700 mb-1">Cada unidade pesa (g)</label><input type="number" step="0.01" min="0" id="preparo-cont" placeholder="Opcional" class="w-full bg-white border border-gray-300 rounded-xl p-2 text-xs"></div>' +
+      '<p class="text-[11px] font-extrabold text-[#411564] uppercase tracking-wider pt-1">Ingredientes da receita</p>' +
+      '<div class="grid grid-cols-12 gap-1.5 items-end"><div class="col-span-12 sm:col-span-6"><label for="preparo-sel" class="sr-only">Ingrediente</label><select id="preparo-sel" onchange="unidadesPreparo()" class="w-full bg-white border border-gray-300 rounded-xl p-2 text-xs"></select></div>' +
+      '<div class="col-span-5 sm:col-span-2"><label for="preparo-qtd" class="sr-only">Quantidade</label><input type="number" step="0.001" min="0" id="preparo-qtd" placeholder="Qtd." class="w-full bg-white border border-gray-300 rounded-xl p-2 text-xs"></div>' +
+      '<div class="col-span-3 sm:col-span-2"><label for="preparo-uni" class="sr-only">Unidade</label><select id="preparo-uni" class="w-full bg-white border border-gray-300 rounded-xl p-2 text-xs"><option>g</option></select></div>' +
+      '<div class="col-span-4 sm:col-span-2"><button type="button" onclick="adicionarItemPreparo()" class="w-full bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold py-2 rounded-xl text-xs cursor-pointer">+ Add</button></div></div>' +
+      '<div id="preparo-itens" class="space-y-1.5"></div>' +
+      '<div id="preparo-custo" class="bg-white border border-amber-200 rounded-xl p-2.5 text-xs text-gray-700"></div>' +
+      '<div class="flex gap-2"><button type="submit" id="btn-salvar-preparo" class="flex-1 bg-[#411564] hover:bg-purple-900 text-white font-bold py-2.5 rounded-xl text-xs shadow cursor-pointer">Salvar preparo</button>' +
+      '<button type="button" onclick="cancelarPreparo()" class="bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold px-3 py-2.5 rounded-xl text-xs cursor-pointer">Limpar</button></div>' +
+      '<p class="text-[10.5px] text-gray-500">O custo do preparo sai dos ingredientes e se atualiza sozinho quando o preço deles muda. Use o preparo na receita dos produtos e ligue ele ao complemento para ver o lucro da porção.</p>';
+    card.insertBefore(fp, form.nextSibling);
+    fp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') { ev.preventDefault(); if (ev.target.id === 'preparo-qtd') adicionarItemPreparo(); } });
+
+    // receita do produto (parte 2): abas por tipo
+    var sel = $('calc-select-insumo');
+    if (sel) {
+      var addRow = sel.parentNode.parentNode;
+      var barR = document.createElement('div');
+      barR.id = 'abas-tipo-receita'; barR.className = 'flex flex-wrap gap-1.5';
+      addRow.parentNode.insertBefore(barR, addRow);
+      var lab = sel.parentNode.querySelector('label'); if (lab) lab.id = 'rotulo-sel-receita';
+      $('calc-tipo-item').classList.add('hidden');
+    }
+    // complemento: criar preparo a partir dele
+    var ci = $('comp-insumo');
+    if (ci) {
+      var l = ci.parentNode.querySelector('label');
+      if (l) l.textContent = 'Insumo ou preparo (para ver o custo e o lucro da porção)';
+      ci.insertAdjacentHTML('afterend', '<button type="button" onclick="criarPreparoDoComplemento()" class="mt-1.5 text-[11px] font-bold text-amber-700 cursor-pointer"><i class="fa-solid fa-blender mr-1"></i>Você mesmo faz? Criar como preparo, com receita e custo de produção</button>');
+    }
+    mudarTipoLista(tipoListaAtivo);
+    desenharAbasReceita();
+  }
+
+  /* ---------- lista por tipo ---------- */
+  window.mudarTipoLista = function (t) {
+    tipoListaAtivo = t;
+    var preparo = t === 'preparo';
+    $('form-insumo').classList.toggle('hidden', preparo);
+    $('form-preparo').classList.toggle('hidden', !preparo);
+    if (!preparo) {
+      $('insumo-tipo').value = t;
+      var lb = $('insumo-nome').parentNode.querySelector('label');
+      if (lb) lb.textContent = t === 'embalagem' ? 'Nome da embalagem *' : 'Nome do insumo *';
+      $('insumo-nome').placeholder = t === 'embalagem' ? 'Ex: Copo 500ml / Porta copo / Bag' : 'Ex: Creme de açaí / Leite condensado';
+      if (!$('insumo-edit-id').value) $('btn-salvar-insumo').innerText = t === 'embalagem' ? '+ Cadastrar embalagem' : '+ Cadastrar insumo';
+    } else if (!$('preparo-edit-id').value) { preencherSelectPreparo(); recalcularPreparo(); }
+    $('dica-tipo-insumo').textContent = t === 'embalagem' ? 'Copo, tampa, colher, porta-copo, bag: o que vai junto com o produto.' :
+      t === 'insumo' ? 'O que você compra pronto para fazer os açaís (creme de açaí, leite condensado, frutas, granola...).' :
+      'O que você mesmo faz com outros ingredientes (ex.: Creme de Morango). Tem receita e custo de produção.';
+    renderizarListaInsumos();
+  };
+
+  window.renderizarListaInsumos = function () {
+    var c = $('lista-insumos-salvos'); if (!c) return;
+    var cont = { embalagem: 0, insumo: 0, preparo: 0 };
+    listaInsumos.forEach(function (i) { cont[tipoDe(i)]++; });
+    var bar = $('abas-tipo-insumo'); if (bar) bar.innerHTML = abas('l', tipoListaAtivo, 'mudarTipoLista', cont);
+    var lista = listaInsumos.filter(function (i) { return tipoDe(i) === tipoListaAtivo; });
+    if (!lista.length) { c.innerHTML = '<p class="text-xs text-gray-400 text-center py-4">Nenhum item em ' + TIPOS.filter(function (t) { return t.k === tipoListaAtivo; })[0].nome.toLowerCase() + ' ainda.</p>'; return; }
+    c.innerHTML = lista.map(function (ins) {
+      var info;
+      if (tipoDe(ins) === 'preparo') {
+        var q = Number(ins.qtd_embalagem || 0), base = { kg: 1000, L: 1000 }[ins.unidade] || 1;
+        var por100 = q > 0 && ins.unidade !== 'un' ? Number(ins.preco_pago || 0) / (q * base) * 100 : null;
+        var nIt = (baseCustos.preparoItens || []).filter(function (it) { return String(it.preparo_id) === String(ins.id); }).length;
+        info = 'Rende ' + numBR(q, 2).replace(/,?0+$/, '') + ' ' + esc(ins.unidade) + ' · custo ' + brl(ins.preco_pago) + (por100 !== null ? ' <span class="text-purple-700 font-semibold">(' + brl(por100) + ' / 100 ' + ((ins.unidade === 'L' || ins.unidade === 'ml') ? 'ml' : 'g') + ')</span>' : '') + ' · ' + nIt + ' ingred. · estoque ' + numBR(ins.estoque_atual || 0, 2).replace(/,?0+$/, '') + ' ' + esc(ins.unidade);
+      } else {
+        info = 'Emb: ' + numBR(ins.qtd_embalagem, 3).replace(/,?0+$/, '') + ' ' + esc(ins.unidade) + ' — ' + brl(ins.preco_pago) + ' <span class="text-purple-700 font-semibold">(' + custoUnitarioTexto(ins) + ')</span>' + (ins.unidade === 'un' && Number(ins.conteudo_un) > 0 ? ' <span class="text-gray-500">· 1 un = ' + numBR(ins.conteudo_un, 2).replace(/,?0+$/, '') + ' ' + esc(ins.conteudo_tipo || 'g') + '</span>' : '');
+      }
+      var prep = tipoDe(ins) === 'preparo';
+      return '<div class="p-2.5 rounded-xl border ' + (prep ? 'border-amber-100 bg-amber-50/50' : 'border-gray-100 bg-gray-50/70') + ' flex items-center justify-between text-xs gap-2"><div class="min-w-0"><p class="font-bold text-gray-800 truncate">' + esc(ins.nome) + '</p><p class="text-[11px] text-gray-500">' + info + '</p></div>' +
+        '<div class="flex-shrink-0 flex items-center">' + (prep ? '<button type="button" onclick="produzirPreparo(' + Number(ins.id) + ')" class="mr-1 px-2 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-[10.5px] cursor-pointer">Produzi um lote</button>' : '') +
+        '<button type="button" title="Editar" aria-label="Editar" onclick="editarInsumo(' + Number(ins.id) + ')" class="text-gray-400 hover:text-purple-700 p-1.5 cursor-pointer"><i class="fa-solid fa-pen-to-square"></i></button>' +
+        '<button type="button" title="Excluir" aria-label="Excluir" onclick="excluirInsumo(' + Number(ins.id) + ')" class="text-gray-400 hover:text-red-600 p-1.5 cursor-pointer"><i class="fa-solid fa-trash"></i></button></div></div>';
+    }).join('');
+  };
+
+  var _ed = window.editarInsumo;
+  window.editarInsumo = function (id) {
+    var ins = listaInsumos.find(function (x) { return x.id === id; }); if (!ins) return;
+    if (tipoDe(ins) === 'preparo') { abrirPreparo(ins); return; }
+    mudarTipoLista(tipoDe(ins));
+    _ed(id);
+    var sel = $('insumo-tipo-troca');
+    if (!sel) {
+      $('insumo-nome').parentNode.insertAdjacentHTML('afterend', '<div id="box-tipo-troca"><label for="insumo-tipo-troca" class="block text-[11px] font-bold text-gray-700 mb-1">É</label><select id="insumo-tipo-troca" onchange="$(\'insumo-tipo\').value=this.value" class="w-full bg-white border border-gray-300 rounded-xl p-2 text-xs"><option value="embalagem">Embalagem</option><option value="insumo">Insumo</option></select></div>');
+      sel = $('insumo-tipo-troca');
+    }
+    $('box-tipo-troca').classList.remove('hidden');
+    sel.value = tipoDe(ins); $('insumo-tipo').value = tipoDe(ins);
+  };
+  var _canc = window.cancelarEdicaoInsumo;
+  window.cancelarEdicaoInsumo = function () {
+    _canc();
+    if ($('box-tipo-troca')) $('box-tipo-troca').classList.add('hidden');
+    if ($('insumo-tipo')) { $('insumo-tipo').value = tipoListaAtivo === 'preparo' ? 'insumo' : tipoListaAtivo; mudarTipoLista(tipoListaAtivo); }
+  };
+
+  /* ---------- preparos ---------- */
+  function preencherSelectPreparo() {
+    var sel = $('preparo-sel'), eu = $('preparo-edit-id').value, val = sel.value;
+    var grupos = { insumo: [], preparo: [], embalagem: [] };
+    listaInsumos.forEach(function (i) { if (String(i.id) !== String(eu)) grupos[tipoDe(i)].push(i); });
+    sel.innerHTML = '<option value="">Escolha o ingrediente...</option>' + ['insumo', 'preparo'].map(function (k) {
+      if (!grupos[k].length) return '';
+      return '<optgroup label="' + (k === 'insumo' ? 'Insumos' : 'Preparos') + '">' + grupos[k].map(function (i) { return '<option value="' + Number(i.id) + '">' + esc(i.nome) + ' (' + esc(i.unidade) + ')</option>'; }).join('') + '</optgroup>';
+    }).join('');
+    sel.value = val; unidadesPreparo();
+  }
+  window.unidadesPreparo = function () {
+    var ins = insPorId($('preparo-sel').value);
+    $('preparo-uni').innerHTML = unidadesReceita(ins).map(function (u) { return '<option value="' + u + '">' + u + '</option>'; }).join('');
+  };
+  window.adicionarItemPreparo = function () {
+    var id = $('preparo-sel').value, q = parseFloat($('preparo-qtd').value), u = $('preparo-uni').value;
+    if (!id) { toast('Escolha o ingrediente.', 'aviso'); return; }
+    if (!(q > 0)) { toast('Informe a quantidade.', 'aviso'); return; }
+    var ins = insPorId(id);
+    if (ins && ins.unidade === 'un' && !(Number(ins.conteudo_un) > 0) && u !== 'un') { toast('"' + ins.nome + '" é contado por unidade. Use "un" ou informe o peso por unidade dele em Insumos.', 'aviso'); return; }
+    var ex = preparoItens.find(function (r) { return String(r.insumo_id) === id && r.unidade_usada === u; });
+    if (ex) ex.quantidade_usada = arred(ex.quantidade_usada + q, 4); else preparoItens.push({ insumo_id: Number(id), quantidade_usada: q, unidade_usada: u });
+    $('preparo-qtd').value = '';
+    recalcularPreparo();
+  };
+  window.removerItemPreparo = function (i) { preparoItens.splice(i, 1); recalcularPreparo(); };
+  window.recalcularPreparo = function () {
+    $('preparo-box-cont').classList.toggle('hidden', $('preparo-un').value !== 'un');
+    var box = $('preparo-itens'), total = 0, ruim = 0;
+    box.innerHTML = preparoItens.length ? preparoItens.map(function (it, i) {
+      var ins = insPorId(it.insumo_id), c = custoItemFicha(it, listaInsumos);
+      if (c === null) ruim++; else total += c;
+      return '<div class="flex items-center justify-between gap-2 text-xs bg-white border border-amber-100 rounded-lg px-2.5 py-1.5"><span class="font-bold text-gray-800 min-w-0 flex-1">' + esc(ins ? ins.nome : 'Removido #' + it.insumo_id) + '</span><span class="text-gray-500">' + numBR(it.quantidade_usada, 3).replace(/,?0+$/, '') + ' ' + esc(it.unidade_usada) + '</span><span class="font-black w-16 text-right ' + (c === null ? 'text-rose-600' : '') + '">' + (c === null ? 'inválido' : brl(c)) + '</span><button type="button" aria-label="Tirar" onclick="removerItemPreparo(' + i + ')" class="text-gray-400 hover:text-red-600 cursor-pointer w-6"><i class="fa-solid fa-xmark"></i></button></div>';
+    }).join('') : '<p class="text-[11px] text-gray-400 text-center py-2">Nenhum ingrediente ainda.</p>';
+    var rend = parseFloat($('preparo-rend').value), un = $('preparo-un').value, base = { kg: 1000, L: 1000 }[un] || 1;
+    var t = '<b>Custo de uma receita: ' + brl(total) + '</b>';
+    if (rend > 0 && total > 0) t += un === 'un' ? ' · ' + brl(total / rend) + ' por unidade' : ' · <b class="text-[#411564]">' + brl(total / (rend * base) * 100) + ' a cada 100 ' + (un === 'ml' || un === 'L' ? 'ml' : 'g') + '</b>';
+    if (ruim) t += '<br><span class="text-rose-600">' + ruim + ' ingrediente(s) com unidade que não combina.</span>';
+    $('preparo-custo').innerHTML = t;
+  };
+  function abrirPreparo(ins) {
+    mudarTipoLista('preparo');
+    $('preparo-edit-id').value = ins ? ins.id : '';
+    $('preparo-nome').value = ins ? ins.nome : '';
+    $('preparo-rend').value = ins ? ins.qtd_embalagem : '';
+    $('preparo-un').value = ins ? ins.unidade : 'g';
+    $('preparo-cont').value = ins && ins.conteudo_un ? ins.conteudo_un : '';
+    preparoItens = ins ? (baseCustos.preparoItens || []).filter(function (it) { return String(it.preparo_id) === String(ins.id); }).map(function (it) {
+      return { insumo_id: it.insumo_id, quantidade_usada: Number(it.quantidade_usada), unidade_usada: it.unidade_usada };
+    }) : [];
+    $('btn-salvar-preparo').innerText = ins ? 'Salvar alterações do preparo' : 'Salvar preparo';
+    preencherSelectPreparo(); recalcularPreparo();
+    $('form-preparo').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  window.cancelarPreparo = function () { compPendente = null; abrirPreparo(null); };
+  window.salvarPreparo = async function (e) {
+    e.preventDefault();
+    var nome = $('preparo-nome').value.trim(), rend = parseFloat($('preparo-rend').value);
+    if (!nome) { toast('Informe o nome do preparo.', 'aviso'); return; }
+    if (!(rend > 0)) { toast('Informe quanto uma receita rende.', 'aviso'); return; }
+    if (!preparoItens.length) { toast('Coloque os ingredientes do preparo.', 'aviso'); return; }
+    if (preparoItens.some(function (it) { return custoItemFicha(it, listaInsumos) === null; })) { toast('Há ingrediente com unidade que não combina. Corrija antes de salvar.', 'aviso'); return; }
+    var btn = $('btn-salvar-preparo'); setBotaoCarregando(btn, true);
+    var sb = initClient(), id = $('preparo-edit-id').value;
+    try {
+      var r = await sb.rpc('salvar_preparo', { p_id: id ? Number(id) : null, p_dados: { nome: nome, unidade: $('preparo-un').value, rendimento: rend, conteudo_un: parseFloat($('preparo-cont').value) || null }, p_itens: preparoItens });
+      if (r.error) { mostrarErro('Erro ao salvar o preparo', r.error); return; }
+      var novoId = r.data;
+      var ligou = '';
+      if (compPendente != null) {
+        var lr = await sb.from(TABELA_COMPLEMENTOS).update({ insumo_id: Number(novoId) }).eq('id', compPendente.id);
+        if (!lr.error) ligou = compPendente.id;
+      }
+      toast('✓ Preparo "' + nome + '" salvo.' + (ligou !== '' ? ' Ligado ao complemento ' + compPendente.nome + ': defina a porção dele.' : ''), 'ok');
+      var cp = compPendente; compPendente = null;
+      preparoItens = []; $('preparo-edit-id').value = '';
+      await carregarStock();
+      abrirPreparo(null);
+      if (cp && ligou !== '') {
+        mudarSubProdutos('complementos');
+        var idx = listaGlobalComplementos.findIndex(function (c) { return String(c.id) === String(cp.id); });
+        if (idx >= 0) editarComplemento(idx);
+      }
+    } finally { setBotaoCarregando(btn, false); }
+  };
+  window.produzirPreparo = async function (id) {
+    var ins = listaInsumos.find(function (x) { return x.id === id; }); if (!ins) return;
+    var v = prompt('Quantas receitas de "' + ins.nome + '" você fez?\n(1 receita rende ' + numBR(ins.qtd_embalagem, 2).replace(/,?0+$/, '') + ' ' + ins.unidade + '. Os ingredientes saem do estoque e o preparo entra.)', '1');
+    if (v === null) return;
+    var n = parseFloat(String(v).replace(',', '.'));
+    if (!(n > 0)) { toast('Quantidade inválida.', 'aviso'); return; }
+    var r = await initClient().rpc('produzir_preparo', { p_preparo: id, p_lotes: n });
+    if (r.error) { mostrarErro('Erro ao registrar a produção', r.error); return; }
+    toast('✓ Produção registrada. Estoque de ' + ins.nome + ': ' + numBR(r.data, 2).replace(/,?0+$/, '') + ' ' + ins.unidade + '.', 'ok');
+    carregarStock();
+  };
+  window.criarPreparoDoComplemento = function () {
+    var nome = $('comp-nome').value.trim(), cid = $('comp-edit-id').value;
+    if (typeof fecharModalComplemento === 'function') fecharModalComplemento();
+    if (abaAtual !== 'stock') mudarAba('stock');
+    mudarSubProdutos('insumos');
+    abrirPreparo(null);
+    $('preparo-nome').value = nome;
+    compPendente = cid ? { id: cid, nome: nome } : null;
+    toast(cid ? 'Monte a receita do preparo. Ao salvar, ele já fica ligado ao complemento.' : 'Monte a receita do preparo. Depois ligue ele ao complemento.', 'ok');
+    $('preparo-rend').focus();
+  };
+
+  /* ---------- receita do produto: abas por tipo e ordem ---------- */
+  function desenharAbasReceita() {
+    var bar = $('abas-tipo-receita'); if (!bar) return;
+    bar.innerHTML = '<span class="text-[11px] font-bold text-gray-500 self-center mr-1">Escolher de:</span>' + abas('r', tipoReceitaAtivo, 'mudarTipoReceita');
+    var lb = $('rotulo-sel-receita'); if (lb) lb.textContent = tipoReceitaAtivo === 'embalagem' ? 'Embalagem' : tipoReceitaAtivo === 'insumo' ? 'Insumo' : 'Preparo';
+  }
+  window.mudarTipoReceita = function (t) { tipoReceitaAtivo = t; desenharAbasReceita(); preencherSelectReceita(); };
+  function preencherSelectReceita() {
+    var sel = $('calc-select-insumo'); if (!sel) return;
+    var val = sel.value;
+    var l = listaInsumos.filter(function (i) { return tipoDe(i) === tipoReceitaAtivo; });
+    sel.innerHTML = '<option value="">' + (l.length ? 'Selecione...' : 'Nenhum cadastrado nesta aba') + '</option>' + l.map(function (i) { return '<option value="' + Number(i.id) + '">' + esc(i.nome) + ' (' + esc(i.unidade) + ')</option>'; }).join('');
+    sel.value = l.some(function (i) { return String(i.id) === val; }) ? val : '';
+    atualizarUnidadesCompativeisReceita();
+  }
+  var _pop = window.popularSelectsFicha;
+  window.popularSelectsFicha = function () { _pop(); preencherSelectReceita(); };
+  var _auc = window.atualizarUnidadesCompativeisReceita;
+  window.atualizarUnidadesCompativeisReceita = function () {
+    _auc();
+    var ins = insPorId($('calc-select-insumo').value);
+    $('calc-tipo-item').value = (ins ? tipoDe(ins) : tipoReceitaAtivo) === 'embalagem' ? 'embalagem' : 'insumo';
+  };
+  var _rir = window.renderizarItensReceita;
+  window.renderizarItensReceita = function () {
+    if (receitaAtual && receitaAtual.length > 1) {
+      var ord = function (it) { var ins = insPorId(it.insumo_id); var o = ORDEM[tipoDe(ins)]; return it.tipo_item === 'embalagem' ? 0 : (o != null ? o : 1); };
+      receitaAtual = receitaAtual.map(function (it, i) { return { it: it, i: i }; }).sort(function (a, b) { return (ord(a.it) - ord(b.it)) || (a.i - b.i); }).map(function (x) { return x.it; });
+    }
+    _rir();
+    var box = $('lista-itens-receita');
+    if (box) receitaAtual.forEach(function (it, i) {
+      var ins = insPorId(it.insumo_id), row = box.children[i];
+      if (row && ins && tipoDe(ins) === 'preparo') { var tag = row.querySelector('span'); if (tag) { tag.textContent = 'PREP'; tag.className = 'text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800'; } }
+    });
+  };
+
+  /* ---------- selects de insumo (complemento, monte) agrupados ---------- */
+  window.preencherSelectInsumos = function (sel, valor, vazio) {
+    var fonte = listaInsumosMonte.length ? listaInsumosMonte : listaInsumos;
+    var g = { preparo: [], insumo: [], embalagem: [] };
+    fonte.forEach(function (i) { g[tipoDe(i)].push(i); });
+    sel.innerHTML = '<option value="">' + esc(vazio) + '</option>' + ['preparo', 'insumo', 'embalagem'].map(function (k) {
+      if (!g[k].length) return '';
+      return '<optgroup label="' + ({ preparo: 'Preparos (feitos por você)', insumo: 'Insumos', embalagem: 'Embalagens' })[k] + '">' + g[k].map(function (i) {
+        return '<option value="' + Number(i.id) + '"' + (String(i.id) === String(valor) ? ' selected' : '') + '>' + esc(i.nome) + (k === 'preparo' ? ' (rende ' + esc(numBR(i.qtd_embalagem, 2).replace(/,?0+$/, '')) + ' ' + esc(i.unidade) + ' = ' + brl(i.preco_pago) + ')' : ' (' + esc(i.qtd_embalagem) + ' ' + esc(i.unidade) + ' = ' + brl(i.preco_pago) + ')') + '</option>';
+      }).join('') + '</optgroup>';
+    }).join('');
+  };
+
+  /* ---------- dados ---------- */
+  var _cbc = window.carregarBaseCustos;
+  window.carregarBaseCustos = async function () {
+    var b = await _cbc();
+    var r = await initClient().from('preparo_itens').select('*').order('id');
+    b.preparoItens = r.error ? [] : r.data || [];
+    return b;
+  };
+  var _cs = window.carregarStock;
+  window.carregarStock = async function () { await _cs(); montar(); renderizarListaInsumos(); desenharAbasReceita(); };
+  montar();
 })();
 
 </script>
