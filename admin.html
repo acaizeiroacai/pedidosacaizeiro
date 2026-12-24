@@ -6501,7 +6501,7 @@ window.COR_SELETOR = "#411564";
           await sb.from(TABELA_CARDAPIO).update({ preco: final }).eq('id', id);
         }
       }
-      try { localStorage.setItem('acaizeiro_padrao_preco', JSON.stringify({ taxa: r.par.taxa, impostos: r.par.impostos, rateio: r.par.rateio, margem: r.par.margem, margemTipo: r.par.margemTipo })); } catch (er) {}
+      salvarConfigAdmin('padrao_preco', { taxa: r.par.taxa, impostos: r.par.impostos, rateio: r.par.rateio, margem: r.par.margem, margemTipo: r.par.margemTipo });
       receitaAlterada = false; editorSujo = false;
       $('prod-arquivo-foto').value = '';
       toast('✓ ' + nome + ' salvo: cardápio, receita e preço (' + brl(final) + ').', 'ok');
@@ -6946,6 +6946,45 @@ window.COR_SELETOR = "#411564";
   var _cs = window.carregarStock;
   window.carregarStock = async function () { await _cs(); montar(); renderizarListaInsumos(); desenharAbasReceita(); marcarComplementos(); desenharBannerComp(); };
   montar();
+})();
+
+/* Configurações do painel que valem para todos os aparelhos (tabela config_admin).
+   O resto do painel continua lendo do localStorage; aqui só sincronizamos. */
+(function () {
+  var CHAVES = { limite_cmv: 'acaizeiro_limite_cmv', padrao_preco: 'acaizeiro_padrao_preco' };
+  var carregado = false;
+  function lerLocal(k) { try { var v = localStorage.getItem(CHAVES[k]); return v == null ? null : (k === 'limite_cmv' ? parseFloat(v) : JSON.parse(v)); } catch (e) { return null; } }
+  function gravarLocal(k, v) { try { localStorage.setItem(CHAVES[k], k === 'limite_cmv' ? String(v) : JSON.stringify(v)); } catch (e) {} }
+  window.salvarConfigAdmin = async function (chave, valor) {
+    gravarLocal(chave, valor);
+    try {
+      var r = await initClient().from('config_admin').upsert({ chave: chave, valor: valor, updated_at: new Date().toISOString() }, { onConflict: 'chave' });
+      if (r.error) toast('Não foi possível salvar para os outros aparelhos: ' + (r.error.message || r.error), 'aviso');
+    } catch (e) {}
+  };
+  async function puxarConfig() {
+    try {
+      var r = await initClient().from('config_admin').select('chave, valor');
+      if (r.error) return;
+      var noBanco = {};
+      (r.data || []).forEach(function (l) { noBanco[l.chave] = l.valor; });
+      Object.keys(CHAVES).forEach(function (k) {
+        if (noBanco[k] != null) gravarLocal(k, noBanco[k]);
+        else if (!carregado) { var loc = lerLocal(k); if (loc != null && loc === loc) salvarConfigAdmin(k, loc); }
+      });
+      carregado = true;
+      var inp = $('cfg-alerta-cmv-global'); if (inp && typeof obterLimiteCmv === 'function') inp.value = obterLimiteCmv();
+    } catch (e) {}
+  }
+  var _cbc = window.carregarBaseCustos;
+  window.carregarBaseCustos = async function () { await puxarConfig(); return _cbc.apply(this, arguments); };
+  var _alt = window.alterarLimiteAlertaCmv;
+  window.alterarLimiteAlertaCmv = function () {
+    var r = _alt.apply(this, arguments);
+    var v = parseFloat($('cfg-alerta-cmv-global').value);
+    if (v >= 5 && v <= 90) salvarConfigAdmin('limite_cmv', v);
+    return r;
+  };
 })();
 
 </script>
