@@ -184,6 +184,9 @@
         <div id="n-aviso-un" class="aviso-un" hidden></div>
       </div>
       <div id="n-pacote" hidden><label for="n-porpac">Quantas unidades vêm em cada <span id="n-pac-nome">pacote</span>?</label><input id="n-porpac" class="campo num" inputmode="numeric" placeholder="Ex.: 12" oninput="calcularSai()"></div>
+      <div id="n-peso" hidden><label for="n-peso-v">Quanto pesa cada unidade? <span style="font-weight:400;color:#8a8d94">(opcional)</span></label>
+        <div style="display:flex;gap:8px"><input id="n-peso-v" class="campo num" inputmode="decimal" placeholder="Ex.: 395" style="flex:1;min-width:0"><div class="chips" id="n-peso-tipo" style="flex-shrink:0"></div></div>
+        <div class="aviso-un" style="color:#8a8d94">Assim a ficha técnica pode usar este item em gramas. Ex.: 1 lata de leite condensado = 395 g.</div></div>
       <div class="sai"><span style="font-size:12.5px;color:#b9bcc3">Sai a</span><b id="n-sai">-</b></div>
       <div>
         <span class="lbl">Categoria</span>
@@ -337,7 +340,7 @@ async function carregarMes() {
 async function carregarHistorico() {
   var r = await Promise.all([
     sb.from('compras').select('id, data, item_nome, insumo_id, categoria, quantidade, unidade, valor, fornecedor').order('data', { ascending: false }).order('id', { ascending: false }).limit(1500),
-    sb.from('insumos_precificacao').select('id, nome, unidade').order('nome')
+    sb.from('insumos_precificacao').select('id, nome, unidade, conteudo_un').order('nome')
   ]);
   E.historico = r[0].data || []; E.insumos = r[1].data || [];
   var forn = {}; E.historico.forEach(function (c) { if (c.fornecedor) forn[c.fornecedor] = 1; });
@@ -491,6 +494,11 @@ function desenharChips() {
   $('n-pacote').hidden = !(n.un === 'pacote' || n.un === 'caixa'); $('n-pac-nome').textContent = n.un;
   $('n-estoque-box').style.display = n.cat === 'Insumos' || n.cat === 'Embalagens' ? '' : 'none';
   $('n-fiado').hidden = n.pag !== 'Fiado';
+  var fu = n.un === 'pacote' || n.un === 'caixa' ? 'un' : n.un;
+  var pedePeso = n.cat === 'Insumos' && fu === 'un' && (!ins || (ins.unidade === 'un' && !(Number(ins.conteudo_un) > 0)));
+  $('n-peso').hidden = !pedePeso;
+  n.pesoTipo = n.pesoTipo || 'g';
+  $('n-peso-tipo').innerHTML = ['g', 'ml'].map(function (t) { return '<button type="button" class="chip' + (n.pesoTipo === t ? ' on' : '') + '" onclick="E.nova.pesoTipo=\'' + t + '\';desenharChips()">' + t + '</button>'; }).join('');
   var av = $('n-aviso-un');
   av.hidden = !ins; if (ins) av.textContent = 'No estoque, "' + ins.nome + '" é contado em ' + ins.unidade + '.';
 }
@@ -574,6 +582,8 @@ async function salvarCompra(e) {
   var obs = [f.obs, $('n-obs').value.trim()].filter(Boolean).join(' · ');
   var dados = { item_nome: nome, quantidade: f.q, unidade: f.u, valor: valor, data: $('n-data').value, categoria: E.nova.cat,
     fornecedor: $('n-forn').value.trim(), forma_pagamento: E.nova.pag, observacao: obs, somar_estoque: $('n-estoque').checked };
+  var peso = lerNumero($('n-peso-v').value);
+  if (!$('n-peso').hidden && peso > 0) { dados.conteudo_un = peso; dados.conteudo_tipo = E.nova.pesoTipo === 'ml' ? 'ml' : 'g'; }
   var btn = $('n-salvar'); E.salvando = true; btn.disabled = true; btn.textContent = 'Salvando...';
   try {
     if (!navigator.onLine) { if (E.editando) { toast('Para editar uma compra é preciso estar com internet.'); return; } guardarNaFila(dados); return; }
